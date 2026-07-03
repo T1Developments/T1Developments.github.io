@@ -1,0 +1,1208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0E1F1C">
+<title>Carp Log</title>
+<style>
+  :root {
+    --water: #0E1F1C;
+    --panel: #173029;
+    --panel-2: #1D3A32;
+    --line: rgba(233, 240, 235, 0.10);
+    --mist: #E9F0EB;
+    --reed: #93ADA2;
+    --float: #FF7A3D;
+    --float-dim: rgba(255, 122, 61, 0.16);
+    --danger: #E5654E;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--water); }
+  body {
+    margin: 0;
+    background: var(--water);
+    color: var(--mist);
+    font-family: var(--sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 18px 14px 24px; display: flex; flex-direction: column; gap: 16px; }
+
+  h1 { font-family: var(--serif); font-weight: 600; font-size: 1.7rem; margin: 0; }
+  h1 .bob { display: inline-block; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--float); margin-left: 0.25em; box-shadow: 0 0 12px rgba(255,122,61,0.45); }
+  .sub { color: var(--reed); font-size: 0.85rem; margin: 0; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { background: transparent; border: none; color: var(--reed); font: inherit; font-weight: 600; padding: 10px; cursor: pointer; }
+  .seg button.on { background: var(--float); color: #1D1008; }
+
+  .bigbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bigbtn { border: 1px solid var(--line); border-radius: 12px; padding: 18px 12px; font: inherit; font-weight: 600; font-size: 1rem; cursor: pointer; }
+  .bigbtn.catch { background: var(--float); color: #1D1008; border-color: transparent; }
+  .bigbtn.lost { background: var(--panel); color: var(--mist); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.11em; color: var(--reed); }
+
+  table.pb { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  table.pb td { padding: 5px 4px; border-top: 1px solid var(--line); }
+  table.pb tr:first-child td { border-top: none; }
+  table.pb .w { font-family: var(--serif); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  table.pb .d { color: var(--reed); font-size: 0.78rem; text-align: right; white-space: nowrap; }
+
+  .mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .mini .m { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .mini .m .n { font-family: var(--serif); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+  .mini .m .l { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--reed); }
+
+  /* form */
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field > label { font-size: 0.78rem; color: var(--reed); }
+  .field > label .opt { opacity: 0.6; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  input, select, textarea {
+    font: inherit; color: var(--mist); background: var(--water);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 11px; width: 100%;
+  }
+  input::placeholder, textarea::placeholder { color: rgba(147,173,162,0.5); }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--float); outline-offset: 1px; }
+  textarea { resize: vertical; min-height: 52px; }
+  .withadd { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .addbtn { background: var(--panel-2); border: 1px solid var(--line); color: var(--float); border-radius: 8px; width: 42px; font-size: 1.2rem; font-weight: 700; cursor: pointer; }
+  .unitpair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .unit { position: relative; }
+  .unit input { padding-right: 40px; }
+  .unit em { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 0.72rem; color: var(--reed); pointer-events: none; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip input { position: absolute; opacity: 0; pointer-events: none; }
+  .chip { position: relative; }
+  .chip span {
+    display: inline-block; padding: 7px 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--water); color: var(--reed);
+    font-size: 0.84rem; cursor: pointer; user-select: none;
+  }
+  .chip input:checked + span { background: var(--float-dim); border-color: var(--float); color: var(--mist); }
+  .chip input:focus-visible + span { outline: 2px solid var(--float); outline-offset: 1px; }
+
+  .subpanel { background: var(--water); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .mixrow { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  .mixrow:first-child { border-top: none; padding-top: 0; }
+  .mixrow .top { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .xbtn { background: transparent; border: 1px solid rgba(229,101,78,0.4); color: var(--danger); border-radius: 8px; width: 38px; cursor: pointer; }
+
+  button.primary { background: var(--float); color: #1D1008; font-weight: 600; border: none; border-radius: 8px; padding: 12px 18px; font: inherit; font-weight: 700; cursor: pointer; flex: 1; }
+  button.ghost { background: transparent; color: var(--reed); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; font: inherit; cursor: pointer; }
+  button.ghost:hover { color: var(--mist); }
+  button.danger { background: transparent; color: var(--danger); border: 1px solid rgba(229,101,78,0.4); border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 0.84rem; cursor: pointer; }
+  .form-actions { display: flex; gap: 10px; }
+  form#entryForm { display: flex; flex-direction: column; gap: 14px; }
+  .hidden { display: none !important; }
+
+  /* history */
+  .filters { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .day-head { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.11em; color: var(--reed); padding: 8px 2px 2px; }
+  details.entry { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; overflow: hidden; }
+  details.entry summary { list-style: none; display: flex; align-items: baseline; gap: 8px; padding: 11px 13px; cursor: pointer; }
+  details.entry summary::-webkit-details-marker { display: none; }
+  .e-main { font-weight: 600; }
+  .e-sub { color: var(--reed); font-size: 0.8rem; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .e-wt { font-family: var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lost-tag { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.07em; color: var(--danger); border: 1px solid rgba(229,101,78,0.5); border-radius: 4px; padding: 1px 5px; align-self: center; }
+  .pb-chip { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.07em; color: #1D1008; background: var(--float); border-radius: 4px; padding: 2px 5px; align-self: center; }
+  .e-detail { border-top: 1px solid var(--line); padding: 12px 14px; font-size: 0.87rem; display: flex; flex-direction: column; gap: 10px; }
+  .e-detail dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; }
+  .e-detail dt { color: var(--reed); }
+  .e-detail dd { margin: 0; overflow-wrap: anywhere; }
+  .e-detail .acts { display: flex; gap: 8px; justify-content: flex-end; }
+  .capture-history { border-top: 1px dashed var(--line); padding-top: 8px; }
+  .capture-history .t { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--reed); margin-bottom: 4px; }
+  .capture-history ul { margin: 0; padding-left: 18px; }
+
+  /* spots */
+  .spot { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; }
+  .spot .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .spot .name { font-weight: 600; }
+  .spot .dist { font-family: var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .spot .meta { color: var(--reed); font-size: 0.82rem; }
+  .spot .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+
+  /* stats */
+  .bars { display: flex; flex-direction: column; gap: 6px; }
+  .bar { display: grid; grid-template-columns: minmax(90px, auto) 1fr auto; gap: 8px; align-items: center; font-size: 0.84rem; }
+  .bar .bl { color: var(--reed); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar .bt { height: 10px; border-radius: 5px; background: var(--float-dim); position: relative; }
+  .bar .bt i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--float); }
+  .bar .bn { font-variant-numeric: tabular-nums; }
+
+  .empty { text-align: center; color: var(--reed); padding: 28px 14px; border: 1px dashed var(--line); border-radius: 12px; font-size: 0.9rem; }
+
+  /* nav */
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(23,48,41,0.97); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  nav button { background: transparent; border: none; color: var(--reed); font: inherit; font-size: 0.78rem; font-weight: 600; padding: 12px 4px; cursor: pointer; }
+  nav button.on { color: var(--float); }
+
+  /* modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(6,14,12,0.7); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px 14px 0 0; padding: 16px; width: 100%; max-width: 640px; max-height: 88vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .modal h3 { margin: 0; font-family: var(--serif); font-size: 1.15rem; font-weight: 600; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(74px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--line); color: var(--mist); padding: 9px 18px; border-radius: 999px; font-size: 0.85rem; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; z-index: 20; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
+  .backup { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .backup .note { width: 100%; text-align: center; color: var(--reed); font-size: 0.72rem; }
+  .syncnote { text-align: center; color: var(--reed); font-size: 0.72rem; }
+</style>
+</head>
+<body>
+<div class="wrap" id="view"></div>
+<nav id="nav">
+  <button data-v="home">Log</button>
+  <button data-v="history">History</button>
+  <button data-v="spots">Spots</button>
+  <button data-v="stats">Stats</button>
+</nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="modalHost"></div>
+
+<script>
+(function () {
+'use strict';
+
+/* Webhook for the Make -> OneDrive Excel pipeline. */
+var WEBHOOK_URL = 'https://hook.eu2.make.com/wfwhof29v9xto1hyso29cvmilg1x69a8';
+
+var KEY = 'carplog-v1';
+var PREPS = ['Whole', 'Chopped', 'Crushed'];
+
+function defaultConfig() {
+  return {
+    fishTypes: ['Mirror', 'Common', 'Linear', 'Leather', 'Ghostie', 'Tench', 'Bream'],
+    lakes: [
+      { id: 'woodpecker', name: 'Woodpecker (Earith)', country: 'UK', swims: [
+        'Point', 'Social', 'Long Chuck', 'Plates', 'Bamboo', 'Boat', 'Mozi', 'Lillies', 'Tree', "Andy's", '1st Tree', 'Spotting', 'Bay'
+      ].map(function (n) { return { name: n, spots: [] }; }) },
+      { id: 'troutlake', name: 'Trout Lake (Earith)', country: 'UK', swims: [
+        'Gate Corner', 'Mower', 'Snags', 'Car Park', 'Secret', 'Launch', 'Causeway 1', 'Causeway 2', 'Cootes Corner', 'Mussels', 'Bream', 'Carpy Corner', '12 ½ Wraps'
+      ].map(function (n) { return { name: n, spots: [] }; }) },
+      { id: 'gingerbread', name: 'Gingerbread Lake', country: 'UK', swims: [] }
+    ],
+    brands: ['Innovate Baits'],
+    baits: [
+      { brand: 'Innovate Baits', name: 'Squid 2T', colours: ['White', 'Pink', 'Washed-out pink', 'Fluoro yellow', 'Natural red', 'Washed-out orange'] },
+      { brand: 'Innovate Baits', name: 'Black Label', colours: ['Natural brown'] },
+      { brand: 'Innovate Baits', name: 'Reaper Nut Maple', colours: ['Natural yellow', 'Washed-out yellow', 'Washed-out pink', 'White'] },
+      { brand: 'Innovate Baits', name: 'Apocalypse', colours: ['Natural brown'] },
+      { brand: 'Innovate Baits', name: 'Banarama', colours: ['Yellow'] }
+    ],
+    colours: ['White', 'Pink', 'Washed-out pink', 'Fluoro yellow', 'Natural red', 'Washed-out orange', 'Natural brown', 'Natural yellow', 'Washed-out yellow', 'Yellow'],
+    patternBoilies: ['Reaper Nut Mix with Maple', 'Reaper Nut Mix with Maple & Dairy Cream', 'Squid 2T', 'Apocalypse', 'Black Label'],
+    mixItems: ['Hemp', 'Pellets', 'Sweetcorn', 'Tigers', 'Particle mix'],
+    additives: ['Smart Liquid — Sweetcorn (Mainline)', 'RNM Bait Soak (Innovate)', 'Squid-2T Bait Soak (Innovate)', 'Cod liver oil'],
+    rigs: ['Ronnie/Spinner', 'Chod rig', 'Stiff hinge rig', 'Fluoro D rig', 'Slip D rig'],
+    hookPatterns: [],
+    lostReasons: ['Hook pull', 'Snag', 'Weed', 'Cut off'],
+    bottomTypes: ['Gravel', 'Silt', 'Clay', 'Low-lying weed', 'Weed', 'Chod']
+  };
+}
+
+var state = load();
+function load() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var s = JSON.parse(raw);
+      if (s && s.config && Array.isArray(s.entries)) {
+        s.queue = s.queue || [];
+        s.ui = s.ui || {};
+        s.ui.country = s.ui.country || 'UK';
+        return s;
+      }
+    }
+  } catch (e) {}
+  return { config: defaultConfig(), entries: [], queue: [], ui: { country: 'UK' } };
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { toast('Could not save — storage full'); }
+}
+
+var view = 'home';
+var form = null; // active entry-form state
+
+/* ---------- helpers ---------- */
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function uid() { return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function fmtW(oz) {
+  if (oz == null) return '—';
+  var lb = Math.floor(oz / 16), r = oz % 16;
+  return lb + ' lb' + (r ? ' ' + r + ' oz' : '');
+}
+function wrapsToYards(w) { return Math.round(w * 4 * 10) / 10; }
+function lakeById(id) {
+  for (var i = 0; i < state.config.lakes.length; i++) if (state.config.lakes[i].id === id) return state.config.lakes[i];
+  return null;
+}
+function swimObj(lake, name) {
+  if (!lake) return null;
+  for (var i = 0; i < lake.swims.length; i++) if (lake.swims[i].name === name) return lake.swims[i];
+  return null;
+}
+function spotById(lake, swimName, spotId) {
+  var sw = swimObj(lake, swimName);
+  if (!sw) return null;
+  for (var i = 0; i < sw.spots.length; i++) if (sw.spots[i].id === spotId) return sw.spots[i];
+  return null;
+}
+function lakesFor(country) {
+  return state.config.lakes.filter(function (l) { return l.country === country; });
+}
+function opts(list, selected, placeholder) {
+  var h = placeholder != null ? '<option value="">' + esc(placeholder) + '</option>' : '';
+  list.forEach(function (v) {
+    h += '<option value="' + esc(v) + '"' + (v === selected ? ' selected' : '') + '>' + esc(v) + '</option>';
+  });
+  return h;
+}
+function chips(name, list, selected) {
+  return '<div class="chips" data-chips="' + esc(name) + '">' + list.map(function (v) {
+    var on = selected && selected.indexOf(v) !== -1;
+    return '<label class="chip"><input type="checkbox" value="' + esc(v) + '"' + (on ? ' checked' : '') + '><span>' + esc(v) + '</span></label>';
+  }).join('') + '</div>';
+}
+function readChips(container) {
+  return Array.prototype.map.call(container.querySelectorAll('input:checked'), function (i) { return i.value; });
+}
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function toast(msg) {
+  var t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._h);
+  toast._h = setTimeout(function () { t.classList.remove('show'); }, 2400);
+}
+function addToList(list, label) {
+  var v = prompt('Add ' + label + ':');
+  if (!v) return null;
+  v = v.trim();
+  if (!v) return null;
+  var exists = list.some(function (x) { return String(x).toLowerCase() === v.toLowerCase(); });
+  if (!exists) { list.push(v); save(); }
+  return v;
+}
+
+/* ---------- PBs ---------- */
+function pbFor(fishType, country, excludeId) {
+  var best = null;
+  state.entries.forEach(function (e) {
+    if (e.type !== 'catch' || e.country !== country || e.fishType !== fishType || e.weightOz == null) return;
+    if (excludeId && e.id === excludeId) return;
+    if (!best || e.weightOz > best.weightOz) best = e;
+  });
+  return best;
+}
+
+/* ---------- sync queue ---------- */
+function flatten(e, action) {
+  var lake = lakeById(e.lakeId);
+  var spot = e.spotId ? spotById(lake, e.swim, e.spotId) : null;
+  var mixB = (e.pattern && e.pattern.mix) ? e.pattern.mix.boilies.map(function (b) {
+    return b.name + (b.prep.length ? ' (' + b.prep.join(', ').toLowerCase() + ')' : '');
+  }).join('; ') : '';
+  return {
+    action: action, id: e.id, type: e.type, country: e.country,
+    lake: lake ? lake.name : '', swim: e.swim || '',
+    spot: spot ? spot.name : '', spotWraps: spot ? spot.wraps : '', spotYards: spot ? spot.yards : '',
+    spotDepthFt: spot ? spot.depthFt : '', spotBottom: spot ? spot.bottom : '',
+    fishType: e.fishType || '', weight: e.weightOz != null ? fmtW(e.weightOz) : '', weightOz: e.weightOz != null ? e.weightOz : '',
+    fishName: e.fishName || '', chipId: e.chipId || '', lostReason: e.lostReason || '',
+    hookBrand: e.hook ? e.hook.brand : '', hookBait: e.hook ? e.hook.bait : '', hookColour: e.hook ? e.hook.colour : '',
+    method: e.pattern ? e.pattern.method : '',
+    patternBoilies: (e.pattern && e.pattern.boilies) ? e.pattern.boilies.join('; ') : '',
+    mixItems: (e.pattern && e.pattern.mix) ? e.pattern.mix.items.join('; ') : '',
+    mixBoilies: mixB,
+    additives: (e.pattern && e.pattern.mix) ? e.pattern.mix.additives.join('; ') : '',
+    rig: e.rig ? e.rig.type : '', rigLengthIn: e.rig && e.rig.lengthIn != null ? e.rig.lengthIn : '',
+    hookPattern: e.rig ? (e.rig.hookPattern || '') : '',
+    date: e.date, time: e.time, notes: e.notes || '', loggedAt: e.createdAt
+  };
+}
+function enqueue(e, action) {
+  state.queue.push(flatten(e, action));
+  save();
+  sendQueue();
+}
+function sendQueue() {
+  var url = localStorage.getItem('carplog-webhook') || WEBHOOK_URL;
+  if (!url || !state.queue.length || !navigator.onLine || sendQueue._busy) return;
+  sendQueue._busy = true;
+  var item = state.queue[0];
+  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) })
+    .then(function (r) {
+      if (r.ok) {
+        state.queue.shift();
+        save();
+        sendQueue._busy = false;
+        sendQueue();
+      } else { sendQueue._busy = false; }
+    })
+    .catch(function () { sendQueue._busy = false; });
+}
+window.addEventListener('online', sendQueue);
+
+/* ---------- navigation ---------- */
+function go(v) {
+  view = v;
+  form = null;
+  render();
+}
+$('nav').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-v]');
+  if (b) go(b.getAttribute('data-v'));
+});
+
+function render() {
+  Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
+    b.classList.toggle('on', b.getAttribute('data-v') === view);
+  });
+  if (view === 'home') renderHome();
+  else if (view === 'form') renderForm();
+  else if (view === 'history') renderHistory();
+  else if (view === 'spots') renderSpots();
+  else if (view === 'stats') renderStats();
+}
+
+function countryToggleHtml() {
+  return '<div class="seg" id="countrySeg">' +
+    '<button data-c="UK"' + (state.ui.country === 'UK' ? ' class="on"' : '') + '>UK</button>' +
+    '<button data-c="France"' + (state.ui.country === 'France' ? ' class="on"' : '') + '>France</button>' +
+  '</div>';
+}
+function bindCountry(afterFn) {
+  var seg = $('countrySeg');
+  if (!seg) return;
+  seg.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-c]');
+    if (!b) return;
+    state.ui.country = b.getAttribute('data-c');
+    save();
+    afterFn ? afterFn() : render();
+  });
+}
+
+/* ---------- HOME ---------- */
+function renderHome() {
+  var c = state.ui.country;
+  var year = String(new Date().getFullYear());
+  var yearEntries = state.entries.filter(function (e) { return e.country === c && e.date.slice(0, 4) === year; });
+  var landed = yearEntries.filter(function (e) { return e.type === 'catch'; }).length;
+  var lost = yearEntries.length - landed;
+
+  var pbRows = state.config.fishTypes.map(function (ft) {
+    var b = pbFor(ft, c);
+    return '<tr><td>' + esc(ft) + '</td>' +
+      '<td class="w">' + (b ? esc(fmtW(b.weightOz)) : '—') + '</td>' +
+      '<td class="d">' + (b ? esc(b.date.slice(8, 10) + '/' + b.date.slice(5, 7) + '/' + b.date.slice(2, 4)) : '') + '</td></tr>';
+  }).join('');
+
+  var queued = state.queue.length;
+  $('view').innerHTML =
+    '<header><h1>Carp Log<span class="bob" aria-hidden="true"></span></h1>' +
+    '<p class="sub">' + esc(c) + ' · every bite counted</p></header>' +
+    countryToggleHtml() +
+    '<div class="bigbtns">' +
+      '<button class="bigbtn catch" id="btnCatch">Log a catch</button>' +
+      '<button class="bigbtn lost" id="btnLost">Log a lost fish</button>' +
+    '</div>' +
+    '<div class="mini">' +
+      '<div class="m"><div class="n">' + yearEntries.length + '</div><div class="l">Bites ' + year + '</div></div>' +
+      '<div class="m"><div class="n">' + landed + '</div><div class="l">Landed</div></div>' +
+      '<div class="m"><div class="n">' + lost + '</div><div class="l">Lost</div></div>' +
+    '</div>' +
+    '<div class="card"><h2>Personal bests — ' + esc(c) + '</h2><table class="pb">' + pbRows + '</table></div>' +
+    (queued ? '<p class="syncnote">' + queued + ' entr' + (queued === 1 ? 'y' : 'ies') + ' waiting to sync — will send when online.</p>' : '') +
+    '<div class="backup">' +
+      '<button class="ghost" id="exportBtn">Export backup</button>' +
+      '<button class="ghost" id="importBtn">Import backup</button>' +
+      '<input type="file" id="importFile" accept="application/json" hidden>' +
+      '<span class="note">Backups include everything — catches, spots and your lists.</span>' +
+    '</div>';
+
+  bindCountry();
+  $('btnCatch').addEventListener('click', function () { openForm('catch'); });
+  $('btnLost').addEventListener('click', function () { openForm('lost'); });
+  $('exportBtn').addEventListener('click', exportBackup);
+  $('importBtn').addEventListener('click', function () { $('importFile').click(); });
+  $('importFile').addEventListener('change', importBackup);
+}
+
+function exportBackup() {
+  var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'carp-log-backup-' + todayStr() + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+  toast('Backup downloaded');
+}
+function importBackup() {
+  var file = this.files[0];
+  this.value = '';
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    var s;
+    try { s = JSON.parse(reader.result); } catch (e) { toast('Not a valid backup file'); return; }
+    if (!s || !s.config || !Array.isArray(s.entries)) { toast('Not a valid backup file'); return; }
+    var added = 0;
+    s.entries.forEach(function (e) {
+      if (!state.entries.some(function (x) { return x.id === e.id; })) { state.entries.push(e); added++; }
+    });
+    // merge config lists
+    ['brands', 'colours', 'patternBoilies', 'mixItems', 'additives', 'rigs', 'hookPatterns', 'lostReasons', 'bottomTypes', 'fishTypes'].forEach(function (k) {
+      (s.config[k] || []).forEach(function (v) {
+        if (state.config[k].indexOf(v) === -1) state.config[k].push(v);
+      });
+    });
+    (s.config.baits || []).forEach(function (b) {
+      var mine = state.config.baits.filter(function (x) { return x.name === b.name && x.brand === b.brand; })[0];
+      if (!mine) state.config.baits.push(b);
+      else (b.colours || []).forEach(function (cl) { if (mine.colours.indexOf(cl) === -1) mine.colours.push(cl); });
+    });
+    (s.config.lakes || []).forEach(function (l) {
+      var mine = lakeById(l.id) || state.config.lakes.filter(function (x) { return x.name === l.name; })[0];
+      if (!mine) { state.config.lakes.push(l); return; }
+      (l.swims || []).forEach(function (sw) {
+        var msw = swimObj(mine, sw.name);
+        if (!msw) { mine.swims.push(sw); return; }
+        (sw.spots || []).forEach(function (sp) {
+          if (!msw.spots.some(function (x) { return x.id === sp.id; })) msw.spots.push(sp);
+        });
+      });
+    });
+    save();
+    render();
+    toast(added ? 'Imported ' + added + ' entr' + (added === 1 ? 'y' : 'ies') : 'Merged — nothing new');
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- ENTRY FORM ---------- */
+function openForm(type, entry) {
+  form = {
+    type: type,
+    editId: entry ? entry.id : null,
+    mixBoilies: entry && entry.pattern && entry.pattern.mix ? JSON.parse(JSON.stringify(entry.pattern.mix.boilies)) : [],
+    entry: entry || null
+  };
+  view = 'form';
+  render();
+}
+
+function renderForm() {
+  var c = state.ui.country;
+  var e = form.entry;
+  var isCatch = form.type === 'catch';
+  var lakes = lakesFor(c);
+  var lakeNames = lakes.map(function (l) { return l.name; });
+  var selLake = e ? (lakeById(e.lakeId) || {}).name : (lakes.length === 1 ? lakes[0].name : '');
+  var curLake = lakes.filter(function (l) { return l.name === selLake; })[0] || null;
+  var swimNames = curLake ? curLake.swims.map(function (s) { return s.name; }) : [];
+  var brands = state.config.brands;
+  var selBrand = e && e.hook ? e.hook.brand : 'Innovate Baits';
+  var baitNames = state.config.baits.filter(function (b) { return b.brand === selBrand; }).map(function (b) { return b.name; });
+  var fishNames = [], chipIds = [];
+  state.entries.forEach(function (x) {
+    if (x.fishName && fishNames.indexOf(x.fishName) === -1) fishNames.push(x.fishName);
+    if (x.chipId && chipIds.indexOf(x.chipId) === -1) chipIds.push(x.chipId);
+  });
+
+  var h =
+    '<header><h1>' + (form.editId ? 'Edit' : 'Log') + ' ' + (isCatch ? 'a catch' : 'a lost fish') + '</h1>' +
+    '<p class="sub">' + esc(c) + '</p></header>' +
+    '<form id="entryForm" novalidate>' +
+
+    '<div class="field"><label for="f_lake">Lake</label><div class="withadd">' +
+      '<select id="f_lake" required>' + opts(lakeNames, selLake, 'Select lake…') + '</select>' +
+      '<button type="button" class="addbtn" id="addLake" aria-label="Add lake">+</button></div></div>' +
+
+    '<div class="field"><label for="f_swim">Swim</label><div class="withadd">' +
+      '<select id="f_swim" required>' + opts(swimNames, e ? e.swim : '', 'Select swim…') + '</select>' +
+      '<button type="button" class="addbtn" id="addSwim" aria-label="Add swim">+</button></div></div>' +
+
+    '<div class="field"><label for="f_spot">Spot <span class="opt">(optional — saved in the Spots tab)</span></label>' +
+      '<select id="f_spot"></select></div>' +
+
+    (isCatch ?
+      '<div class="row2">' +
+        '<div class="field"><label for="f_fish">Fish type</label><select id="f_fish" required>' + opts(state.config.fishTypes, e ? e.fishType : '', 'Select…') + '</select></div>' +
+        '<div class="field"><label>Weight</label><div class="unitpair">' +
+          '<span class="unit"><input id="f_wlb" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="' + (e && e.weightOz != null ? Math.floor(e.weightOz / 16) : '') + '"><em>lb</em></span>' +
+          '<span class="unit"><input id="f_woz" type="number" min="0" max="15" step="1" inputmode="numeric" placeholder="0" value="' + (e && e.weightOz != null ? e.weightOz % 16 : '') + '"><em>oz</em></span>' +
+        '</div></div>' +
+      '</div>' +
+      '<div class="row2">' +
+        '<div class="field"><label for="f_name">Fish name <span class="opt">(if named)</span></label><input id="f_name" list="nameList" autocomplete="off" placeholder="e.g. The Big Common" value="' + esc(e ? e.fishName || '' : '') + '"><datalist id="nameList">' + fishNames.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist></div>' +
+        '<div class="field"><label for="f_chip">Chip ID <span class="opt">(last 4)</span></label><input id="f_chip" list="chipList" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="e.g. 4821" value="' + esc(e ? e.chipId || '' : '') + '"><datalist id="chipList">' + chipIds.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist></div>' +
+      '</div>'
+    :
+      '<div class="field"><label for="f_reason">Lost reason</label><div class="withadd">' +
+        '<select id="f_reason" required>' + opts(state.config.lostReasons, e ? e.lostReason : '', 'Select…') + '</select>' +
+        '<button type="button" class="addbtn" id="addReason" aria-label="Add reason">+</button></div></div>'
+    ) +
+
+    '<div class="card"><h2>Hook bait</h2><div style="display:flex;flex-direction:column;gap:12px">' +
+      '<div class="field"><label for="f_brand">Brand</label><div class="withadd">' +
+        '<select id="f_brand">' + opts(brands, selBrand) + '</select>' +
+        '<button type="button" class="addbtn" id="addBrand" aria-label="Add brand">+</button></div></div>' +
+      '<div class="field"><label for="f_bait">Bait</label><div class="withadd">' +
+        '<select id="f_bait" required>' + opts(baitNames, e && e.hook ? e.hook.bait : '', 'Select…') + '</select>' +
+        '<button type="button" class="addbtn" id="addBait" aria-label="Add bait">+</button></div></div>' +
+      '<div class="field"><label for="f_colour">Colour</label><div class="withadd">' +
+        '<select id="f_colour"></select>' +
+        '<button type="button" class="addbtn" id="addColour" aria-label="Add colour">+</button></div></div>' +
+    '</div></div>' +
+
+    '<div class="card"><h2>Bait in pattern</h2><div style="display:flex;flex-direction:column;gap:12px">' +
+      '<div class="field"><label for="f_method">Method</label>' +
+        '<select id="f_method">' + opts(['Throwing stick', 'Catapult', 'Bait boat', 'Spod'], e && e.pattern ? e.pattern.method : '', 'None / single hookbait') + '</select></div>' +
+      '<div id="sec_stick" class="subpanel hidden"><div class="field"><label>Boilies <span class="opt">(pick one or more)</span></label>' +
+        chips('stickBoilies', state.config.patternBoilies, e && e.pattern ? e.pattern.boilies : []) +
+        '<button type="button" class="ghost" id="addStickBoilie" style="align-self:flex-start;font-size:0.8rem;padding:6px 12px">+ Add boilie type</button></div></div>' +
+      '<div id="sec_mix" class="subpanel hidden">' +
+        '<div class="field"><label>Bait Mix contents</label>' + chips('mixItems', state.config.mixItems, e && e.pattern && e.pattern.mix ? e.pattern.mix.items : []) +
+        '<button type="button" class="ghost" id="addMixItem" style="align-self:flex-start;font-size:0.8rem;padding:6px 12px">+ Add item</button></div>' +
+        '<div class="field"><label>Boilies in the mix <span class="opt">(up to 3)</span></label><div id="mixBoilieRows"></div>' +
+          '<button type="button" class="ghost" id="addMixBoilie" style="align-self:flex-start;font-size:0.8rem;padding:6px 12px">+ Add boilie</button></div>' +
+        '<div class="field"><label>Additives</label>' + chips('mixAdditives', state.config.additives, e && e.pattern && e.pattern.mix ? e.pattern.mix.additives : []) +
+        '<button type="button" class="ghost" id="addAdditive" style="align-self:flex-start;font-size:0.8rem;padding:6px 12px">+ Add additive</button></div>' +
+      '</div>' +
+    '</div></div>' +
+
+    '<div class="card"><h2>Rig</h2><div style="display:flex;flex-direction:column;gap:12px">' +
+      '<div class="field"><label for="f_rig">Rig</label><div class="withadd">' +
+        '<select id="f_rig">' + opts(state.config.rigs, e && e.rig ? e.rig.type : '', 'Select…') + '</select>' +
+        '<button type="button" class="addbtn" id="addRig" aria-label="Add rig">+</button></div></div>' +
+      '<div class="row2">' +
+        '<div class="field"><label for="f_riglen">Rig length <span class="opt">(inches)</span></label><input id="f_riglen" type="number" min="0" step="0.5" inputmode="decimal" placeholder="—" value="' + (e && e.rig && e.rig.lengthIn != null ? e.rig.lengthIn : '') + '"></div>' +
+        '<div class="field"><label for="f_hookpat">Hook pattern</label><div class="withadd">' +
+          '<select id="f_hookpat">' + opts(state.config.hookPatterns, e && e.rig ? e.rig.hookPattern : '', '—') + '</select>' +
+          '<button type="button" class="addbtn" id="addHookPat" aria-label="Add hook pattern">+</button></div></div>' +
+      '</div>' +
+    '</div></div>' +
+
+    '<div class="row2">' +
+      '<div class="field"><label for="f_date">Date</label><input id="f_date" type="date" required value="' + esc(e ? e.date : todayStr()) + '"></div>' +
+      '<div class="field"><label for="f_time">Time</label><input id="f_time" type="time" required value="' + esc(e ? e.time : '') + '"></div>' +
+    '</div>' +
+
+    '<div class="field"><label for="f_notes">Notes <span class="opt">(optional)</span></label><textarea id="f_notes">' + esc(e ? e.notes || '' : '') + '</textarea></div>' +
+
+    '<div class="form-actions">' +
+      '<button type="submit" class="primary">' + (form.editId ? 'Save changes' : (isCatch ? 'Log catch' : 'Log lost fish')) + '</button>' +
+      '<button type="button" class="ghost" id="cancelForm">Cancel</button>' +
+    '</div>' +
+    '</form>';
+
+  $('view').innerHTML = h;
+
+  refreshSpotSelect(e ? e.spotId : '');
+  refreshColourSelect(e && e.hook ? e.hook.colour : '');
+  refreshMethodPanels();
+  renderMixRows();
+
+  /* wiring */
+  $('f_lake').addEventListener('change', function () { refreshSwimSelect(''); });
+  $('addLake').addEventListener('click', function () {
+    var name = prompt('New lake name (' + c + '):');
+    if (!name || !name.trim()) return;
+    name = name.trim();
+    state.config.lakes.push({ id: uid(), name: name, country: c, swims: [] });
+    save();
+    $('f_lake').innerHTML = opts(lakesFor(c).map(function (l) { return l.name; }), name, 'Select lake…');
+    refreshSwimSelect('');
+    toast('Lake added');
+  });
+  $('f_swim').addEventListener('change', function () { refreshSpotSelect(''); });
+  $('addSwim').addEventListener('click', function () {
+    var lk = currentFormLake();
+    if (!lk) { toast('Pick a lake first'); return; }
+    var name = prompt('New swim name for ' + lk.name + ':');
+    if (!name || !name.trim()) return;
+    name = name.trim();
+    if (!swimObj(lk, name)) { lk.swims.push({ name: name, spots: [] }); save(); }
+    $('f_swim').innerHTML = opts(lk.swims.map(function (s) { return s.name; }), name, 'Select swim…');
+    refreshSpotSelect('');
+    toast('Swim added');
+  });
+
+  if (!isCatch) {
+    $('addReason').addEventListener('click', function () {
+      var v = addToList(state.config.lostReasons, 'lost reason');
+      if (v) $('f_reason').innerHTML = opts(state.config.lostReasons, v, 'Select…');
+    });
+  }
+
+  $('f_brand').addEventListener('change', function () { refreshBaitSelect(''); });
+  $('addBrand').addEventListener('click', function () {
+    var v = addToList(state.config.brands, 'brand');
+    if (v) { $('f_brand').innerHTML = opts(state.config.brands, v); refreshBaitSelect(''); }
+  });
+  $('f_bait').addEventListener('change', function () { refreshColourSelect(''); });
+  $('addBait').addEventListener('click', function () {
+    var brand = $('f_brand').value;
+    var v = prompt('New bait name for ' + brand + ':');
+    if (!v || !v.trim()) return;
+    v = v.trim();
+    if (!state.config.baits.some(function (b) { return b.brand === brand && b.name.toLowerCase() === v.toLowerCase(); })) {
+      state.config.baits.push({ brand: brand, name: v, colours: [] });
+      save();
+    }
+    refreshBaitSelect(v);
+    toast('Bait added');
+  });
+  $('addColour').addEventListener('click', function () {
+    var bait = currentFormBait();
+    var v = prompt('New colour' + (bait ? ' for ' + bait.name : '') + ':');
+    if (!v || !v.trim()) return;
+    v = v.trim();
+    if (state.config.colours.indexOf(v) === -1) state.config.colours.push(v);
+    if (bait && bait.colours.indexOf(v) === -1) bait.colours.push(v);
+    save();
+    refreshColourSelect(v);
+    toast('Colour added');
+  });
+
+  $('f_method').addEventListener('change', refreshMethodPanels);
+  $('addStickBoilie').addEventListener('click', function () {
+    var v = addToList(state.config.patternBoilies, 'boilie');
+    if (v) rebuildChips('stickBoilies', state.config.patternBoilies, v);
+  });
+  $('addMixItem').addEventListener('click', function () {
+    var v = addToList(state.config.mixItems, 'mix item');
+    if (v) rebuildChips('mixItems', state.config.mixItems, v);
+  });
+  $('addAdditive').addEventListener('click', function () {
+    var v = addToList(state.config.additives, 'additive');
+    if (v) rebuildChips('mixAdditives', state.config.additives, v);
+  });
+  $('addMixBoilie').addEventListener('click', function () {
+    if (form.mixBoilies.length >= 3) return;
+    form.mixBoilies.push({ name: '', prep: [] });
+    renderMixRows();
+  });
+
+  $('addRig').addEventListener('click', function () {
+    var v = addToList(state.config.rigs, 'rig');
+    if (v) $('f_rig').innerHTML = opts(state.config.rigs, v, 'Select…');
+  });
+  $('addHookPat').addEventListener('click', function () {
+    var v = addToList(state.config.hookPatterns, 'hook pattern');
+    if (v) $('f_hookpat').innerHTML = opts(state.config.hookPatterns, v, '—');
+  });
+
+  $('cancelForm').addEventListener('click', function () { go('home'); });
+  $('entryForm').addEventListener('submit', submitEntry);
+
+  window.scrollTo(0, 0);
+}
+
+function currentFormLake() {
+  var name = $('f_lake').value;
+  return lakesFor(state.ui.country).filter(function (l) { return l.name === name; })[0] || null;
+}
+function currentFormBait() {
+  var brand = $('f_brand').value, name = $('f_bait').value;
+  return state.config.baits.filter(function (b) { return b.brand === brand && b.name === name; })[0] || null;
+}
+function refreshSwimSelect(sel) {
+  var lk = currentFormLake();
+  $('f_swim').innerHTML = opts(lk ? lk.swims.map(function (s) { return s.name; }) : [], sel, 'Select swim…');
+  refreshSpotSelect('');
+}
+function refreshSpotSelect(selId) {
+  var lk = currentFormLake();
+  var sw = lk ? swimObj(lk, $('f_swim').value) : null;
+  var el = $('f_spot');
+  var h = '<option value="">—</option>';
+  if (sw) sw.spots.forEach(function (sp) {
+    h += '<option value="' + esc(sp.id) + '"' + (sp.id === selId ? ' selected' : '') + '>' +
+      esc(sp.name + ' · ' + sp.wraps + ' wraps · ' + sp.depthFt + ' ft') + '</option>';
+  });
+  el.innerHTML = h;
+}
+function refreshBaitSelect(sel) {
+  var brand = $('f_brand').value;
+  var names = state.config.baits.filter(function (b) { return b.brand === brand; }).map(function (b) { return b.name; });
+  $('f_bait').innerHTML = opts(names, sel, 'Select…');
+  refreshColourSelect('');
+}
+function refreshColourSelect(sel) {
+  var bait = currentFormBait();
+  var list = bait && bait.colours.length ? bait.colours : state.config.colours;
+  $('f_colour').innerHTML = opts(list, sel, '—');
+}
+function refreshMethodPanels() {
+  var m = $('f_method').value;
+  $('sec_stick').classList.toggle('hidden', !(m === 'Throwing stick' || m === 'Catapult'));
+  $('sec_mix').classList.toggle('hidden', !(m === 'Bait boat' || m === 'Spod'));
+}
+function rebuildChips(name, list, newVal) {
+  var host = document.querySelector('[data-chips="' + name + '"]');
+  var selected = readChips(host);
+  if (newVal && selected.indexOf(newVal) === -1) selected.push(newVal);
+  host.outerHTML = chips(name, list, selected);
+}
+function renderMixRows() {
+  var host = $('mixBoilieRows');
+  if (!host) return;
+  host.innerHTML = form.mixBoilies.map(function (b, i) {
+    return '<div class="mixrow" data-i="' + i + '">' +
+      '<div class="top"><select data-role="mbname">' + opts(state.config.patternBoilies, b.name, 'Select boilie…') + '</select>' +
+      '<button type="button" class="xbtn" data-role="mbdel" aria-label="Remove">×</button></div>' +
+      chips('mbprep' + i, PREPS, b.prep) +
+    '</div>';
+  }).join('');
+  $('addMixBoilie').style.display = form.mixBoilies.length >= 3 ? 'none' : '';
+  Array.prototype.forEach.call(host.querySelectorAll('.mixrow'), function (row) {
+    var i = parseInt(row.getAttribute('data-i'), 10);
+    row.querySelector('[data-role="mbname"]').addEventListener('change', function () { form.mixBoilies[i].name = this.value; });
+    row.querySelector('[data-role="mbdel"]').addEventListener('click', function () { form.mixBoilies.splice(i, 1); renderMixRows(); });
+    row.querySelector('[data-chips]').addEventListener('change', function () { form.mixBoilies[i].prep = readChips(this); });
+  });
+}
+
+function submitEntry(ev) {
+  ev.preventDefault();
+  var c = state.ui.country;
+  var isCatch = form.type === 'catch';
+  var lk = currentFormLake();
+  var swim = $('f_swim').value;
+  var date = $('f_date').value;
+  var time = $('f_time').value;
+  if (!lk) { toast('Pick a lake'); return; }
+  if (!swim) { toast('Pick a swim'); return; }
+  if (!date) { toast('Set the date'); return; }
+  if (!time) { toast('Set the time'); return; }
+
+  var entry = {
+    id: form.editId || uid(),
+    type: form.type,
+    country: c,
+    lakeId: lk.id,
+    swim: swim,
+    spotId: $('f_spot').value || null,
+    date: date,
+    time: time,
+    notes: $('f_notes').value.trim() || null,
+    hook: { brand: $('f_brand').value, bait: $('f_bait').value, colour: $('f_colour').value || null },
+    rig: {
+      type: $('f_rig').value || null,
+      lengthIn: $('f_riglen').value === '' ? null : parseFloat($('f_riglen').value),
+      hookPattern: $('f_hookpat').value || null
+    },
+    pattern: null,
+    fishType: null, weightOz: null, fishName: null, chipId: null, lostReason: null,
+    createdAt: new Date().toISOString()
+  };
+  if (form.entry && form.entry.createdAt) entry.createdAt = form.entry.createdAt;
+
+  if (!entry.hook.bait) { toast('Pick a hook bait'); return; }
+
+  var m = $('f_method').value;
+  if (m === 'Throwing stick' || m === 'Catapult') {
+    var sb = readChips(document.querySelector('[data-chips="stickBoilies"]'));
+    if (!sb.length) { toast('Pick at least one boilie'); return; }
+    entry.pattern = { method: m, boilies: sb, mix: null };
+  } else if (m === 'Bait boat' || m === 'Spod') {
+    var items = readChips(document.querySelector('[data-chips="mixItems"]'));
+    var adds = readChips(document.querySelector('[data-chips="mixAdditives"]'));
+    var boilies = form.mixBoilies.filter(function (b) { return b.name; });
+    if (!items.length && !boilies.length && !adds.length) { toast('Add something to the Bait Mix'); return; }
+    entry.pattern = { method: m, boilies: [], mix: { items: items, boilies: boilies, additives: adds } };
+  }
+
+  var isNewPB = false;
+  if (isCatch) {
+    entry.fishType = $('f_fish').value;
+    if (!entry.fishType) { toast('Pick a fish type'); return; }
+    var lb = parseInt($('f_wlb').value, 10), oz = parseInt($('f_woz').value, 10);
+    if (isNaN(lb) && isNaN(oz)) { toast('Enter the weight'); return; }
+    entry.weightOz = (isNaN(lb) ? 0 : lb) * 16 + (isNaN(oz) ? 0 : oz);
+    entry.fishName = $('f_name').value.trim() || null;
+    entry.chipId = $('f_chip').value.trim() || null;
+    var prevPB = pbFor(entry.fishType, c, entry.id);
+    isNewPB = !prevPB || entry.weightOz > prevPB.weightOz;
+  } else {
+    entry.lostReason = $('f_reason').value;
+    if (!entry.lostReason) { toast('Pick a lost reason'); return; }
+  }
+
+  var idx = -1;
+  state.entries.forEach(function (x, i) { if (x.id === entry.id) idx = i; });
+  if (idx >= 0) { state.entries[idx] = entry; } else { state.entries.push(entry); }
+  save();
+  enqueue(entry, idx >= 0 ? 'update' : 'create');
+
+  go('home');
+  if (isCatch && isNewPB && state.entries.length > 1) toast('Logged — new ' + c + ' ' + entry.fishType + ' PB!');
+  else toast(idx >= 0 ? 'Entry updated' : (isCatch ? 'Catch logged' : 'Lost fish logged'));
+}
+
+/* ---------- HISTORY ---------- */
+var histFilter = { lake: '', year: '', type: '' };
+function renderHistory() {
+  var c = state.ui.country;
+  var lakes = lakesFor(c);
+  var years = [];
+  state.entries.forEach(function (e) {
+    if (e.country !== c) return;
+    var y = e.date.slice(0, 4);
+    if (years.indexOf(y) === -1) years.push(y);
+  });
+  years.sort().reverse();
+
+  var list = state.entries.filter(function (e) {
+    if (e.country !== c) return false;
+    if (histFilter.lake && e.lakeId !== histFilter.lake) return false;
+    if (histFilter.year && e.date.slice(0, 4) !== histFilter.year) return false;
+    if (histFilter.type && e.type !== histFilter.type) return false;
+    return true;
+  }).sort(function (a, b) { return (b.date + b.time).localeCompare(a.date + a.time); });
+
+  var pbIds = {};
+  state.config.fishTypes.forEach(function (ft) {
+    var b = pbFor(ft, c);
+    if (b) pbIds[b.id] = true;
+  });
+
+  var h = '<header><h1>History</h1><p class="sub">' + esc(c) + ' · ' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + '</p></header>' +
+    countryToggleHtml() +
+    '<div class="filters">' +
+      '<select id="hf_lake"><option value="">All lakes</option>' + lakes.map(function (l) { return '<option value="' + esc(l.id) + '"' + (histFilter.lake === l.id ? ' selected' : '') + '>' + esc(l.name) + '</option>'; }).join('') + '</select>' +
+      '<select id="hf_year"><option value="">All years</option>' + years.map(function (y) { return '<option' + (histFilter.year === y ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select>' +
+      '<select id="hf_type"><option value="">All</option><option value="catch"' + (histFilter.type === 'catch' ? ' selected' : '') + '>Catches</option><option value="lost"' + (histFilter.type === 'lost' ? ' selected' : '') + '>Lost</option></select>' +
+    '</div><div id="histList">';
+
+  if (!list.length) {
+    h += '<div class="empty">Nothing here yet' + (state.entries.length ? ' — try different filters.' : ' — your first entry will appear here.') + '</div>';
+  } else {
+    var day = '';
+    list.forEach(function (e) {
+      var d = e.date.slice(8, 10) + '/' + e.date.slice(5, 7) + '/' + e.date.slice(0, 4);
+      if (d !== day) { h += '<div class="day-head">' + d + '</div>'; day = d; }
+      h += entryCard(e, pbIds);
+    });
+  }
+  h += '</div>';
+  $('view').innerHTML = h;
+
+  bindCountry(function () { histFilter = { lake: '', year: '', type: '' }; render(); });
+  $('hf_lake').addEventListener('change', function () { histFilter.lake = this.value; render(); });
+  $('hf_year').addEventListener('change', function () { histFilter.year = this.value; render(); });
+  $('hf_type').addEventListener('change', function () { histFilter.type = this.value; render(); });
+
+  $('histList').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-act]');
+    if (!b) return;
+    var id = b.closest('details.entry').getAttribute('data-id');
+    var e = state.entries.filter(function (x) { return x.id === id; })[0];
+    if (!e) return;
+    if (b.getAttribute('data-act') === 'del') {
+      if (!confirm('Delete this entry?')) return;
+      state.entries = state.entries.filter(function (x) { return x.id !== id; });
+      save();
+      enqueue(e, 'delete');
+      render();
+      toast('Entry deleted');
+    } else {
+      openForm(e.type, e);
+    }
+  });
+}
+
+function entryCard(e, pbIds) {
+  var lk = lakeById(e.lakeId);
+  var main, wt = '';
+  if (e.type === 'catch') {
+    main = esc(e.fishType || 'Catch') + (e.fishName ? ' · “' + esc(e.fishName) + '”' : '');
+    wt = '<span class="e-wt">' + esc(fmtW(e.weightOz)) + '</span>';
+  } else {
+    main = 'Lost — ' + esc(e.lostReason || '');
+  }
+  var spot = e.spotId ? spotById(lk, e.swim, e.spotId) : null;
+
+  var dl = '<dl>' +
+    '<dt>Lake</dt><dd>' + esc(lk ? lk.name : '') + '</dd>' +
+    '<dt>Swim</dt><dd>' + esc(e.swim) + (spot ? ' · ' + esc(spot.name) + ' (' + spot.wraps + ' wraps / ' + spot.yards + ' yd, ' + spot.depthFt + ' ft, ' + esc(spot.bottom) + ')' : '') + '</dd>' +
+    '<dt>Time</dt><dd>' + esc(e.time) + '</dd>' +
+    (e.chipId ? '<dt>Chip</dt><dd>…' + esc(e.chipId) + '</dd>' : '') +
+    '<dt>Hook bait</dt><dd>' + esc([e.hook.brand, e.hook.bait, e.hook.colour].filter(Boolean).join(' · ')) + '</dd>' +
+    (e.pattern ? '<dt>Pattern</dt><dd>' + esc(patternText(e.pattern)) + '</dd>' : '') +
+    (e.rig && e.rig.type ? '<dt>Rig</dt><dd>' + esc([e.rig.type, e.rig.lengthIn != null ? e.rig.lengthIn + '"' : null, e.rig.hookPattern].filter(Boolean).join(' · ')) + '</dd>' : '') +
+    (e.notes ? '<dt>Notes</dt><dd>' + esc(e.notes) + '</dd>' : '') +
+  '</dl>';
+
+  var hist = '';
+  if (e.type === 'catch' && (e.fishName || e.chipId)) {
+    var others = state.entries.filter(function (x) {
+      if (x.id === e.id || x.type !== 'catch') return false;
+      return (e.chipId && x.chipId === e.chipId) || (e.fishName && x.fishName && x.fishName.toLowerCase() === e.fishName.toLowerCase());
+    }).sort(function (a, b) { return b.date.localeCompare(a.date); });
+    if (others.length) {
+      hist = '<div class="capture-history"><div class="t">Previous captures (' + others.length + ')</div><ul>' +
+        others.map(function (x) {
+          var xl = lakeById(x.lakeId);
+          return '<li>' + esc(fmtW(x.weightOz)) + ' — ' + esc(x.date.slice(8, 10) + '/' + x.date.slice(5, 7) + '/' + x.date.slice(2, 4)) + ', ' + esc(x.swim) + (xl ? ', ' + esc(xl.name) : '') + '</li>';
+        }).join('') + '</ul></div>';
+    }
+  }
+
+  return '<details class="entry" data-id="' + esc(e.id) + '"><summary>' +
+    '<span class="e-main">' + main + '</span>' +
+    (e.type === 'lost' ? '<span class="lost-tag">LOST</span>' : (pbIds && pbIds[e.id] ? '<span class="pb-chip">PB</span>' : '')) +
+    '<span class="e-sub">' + esc(e.swim) + '</span>' + wt +
+    '</summary><div class="e-detail">' + dl + hist +
+    '<div class="acts"><button class="ghost" data-act="edit">Edit</button><button class="danger" data-act="del">Delete</button></div>' +
+    '</div></details>';
+}
+
+function patternText(p) {
+  if (!p) return '';
+  if (p.method === 'Throwing stick' || p.method === 'Catapult') {
+    return p.method + ': ' + p.boilies.join(', ');
+  }
+  var parts = [];
+  if (p.mix.items.length) parts.push(p.mix.items.join(', '));
+  if (p.mix.boilies.length) parts.push('Boilies: ' + p.mix.boilies.map(function (b) {
+    return b.name + (b.prep.length ? ' (' + b.prep.join(', ').toLowerCase() + ')' : '');
+  }).join('; '));
+  if (p.mix.additives.length) parts.push('Additives: ' + p.mix.additives.join(', '));
+  return p.method + ' — Bait Mix: ' + parts.join(' · ');
+}
+
+/* ---------- SPOTS ---------- */
+var spotSel = { lakeId: '', swim: '' };
+function renderSpots() {
+  var c = state.ui.country;
+  var lakes = lakesFor(c);
+  var lake = lakes.filter(function (l) { return l.id === spotSel.lakeId; })[0] || lakes[0] || null;
+  spotSel.lakeId = lake ? lake.id : '';
+  var sw = lake ? (swimObj(lake, spotSel.swim) || lake.swims[0] || null) : null;
+  spotSel.swim = sw ? sw.name : '';
+
+  var biteCount = {};
+  state.entries.forEach(function (e) { if (e.spotId) biteCount[e.spotId] = (biteCount[e.spotId] || 0) + 1; });
+
+  var h = '<header><h1>Spots</h1><p class="sub">' + esc(c) + ' · your swim map, in numbers</p></header>' +
+    countryToggleHtml() +
+    '<div class="filters" style="grid-template-columns:1fr 1fr">' +
+      '<select id="sp_lake">' + (lake ? lakes.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === lake.id ? ' selected' : '') + '>' + esc(l.name) + '</option>'; }).join('') : '<option>No lakes</option>') + '</select>' +
+      '<select id="sp_swim">' + (lake ? opts(lake.swims.map(function (s) { return s.name; }), spotSel.swim, lake.swims.length ? null : 'No swims yet') : '') + '</select>' +
+    '</div>';
+
+  if (sw) {
+    if (!sw.spots.length) {
+      h += '<div class="empty">No spots saved for ' + esc(sw.name) + ' yet.<br>Add one below — wraps, depth and bottom, logged once, used forever.</div>';
+    } else {
+      sw.spots.forEach(function (sp) {
+        var bites = biteCount[sp.id] || 0;
+        h += '<div class="spot" data-id="' + esc(sp.id) + '">' +
+          '<div class="head"><span class="name">' + esc(sp.name) + '</span><span class="dist">' + sp.wraps + ' wraps · ' + sp.yards + ' yd</span></div>' +
+          '<div class="meta">' + sp.depthFt + ' ft · ' + esc(sp.bottom) + (sp.marker ? ' · ' + esc(sp.marker) : '') + (bites ? ' · <strong>' + bites + ' bite' + (bites === 1 ? '' : 's') + '</strong>' : '') + '</div>' +
+          (sp.notes ? '<div class="meta">' + esc(sp.notes) + '</div>' : '') +
+          '<div class="acts"><button class="ghost" data-act="edit">Edit</button><button class="danger" data-act="del">Delete</button></div>' +
+        '</div>';
+      });
+    }
+    h += '<button class="bigbtn catch" id="addSpotBtn" style="width:100%">Add a spot to ' + esc(sw.name) + '</button>';
+  } else {
+    h += '<div class="empty">' + (lake ? 'This lake has no swims yet — add one when logging, or here once you add a spot.' : 'No lakes for ' + esc(c) + ' yet — add one from the log form.') + '</div>';
+  }
+
+  $('view').innerHTML = h;
+  bindCountry(function () { spotSel = { lakeId: '', swim: '' }; render(); });
+  if ($('sp_lake')) $('sp_lake').addEventListener('change', function () { spotSel.lakeId = this.value; spotSel.swim = ''; render(); });
+  if ($('sp_swim')) $('sp_swim').addEventListener('change', function () { spotSel.swim = this.value; render(); });
+  if ($('addSpotBtn')) $('addSpotBtn').addEventListener('click', function () { spotModal(lake, sw, null); });
+
+  $('view').addEventListener('click', function (ev) {
+    var b = ev.target.closest('.spot button[data-act]');
+    if (!b) return;
+    var id = b.closest('.spot').getAttribute('data-id');
+    var sp = sw.spots.filter(function (x) { return x.id === id; })[0];
+    if (!sp) return;
+    if (b.getAttribute('data-act') === 'del') {
+      if (!confirm('Delete spot "' + sp.name + '"?')) return;
+      sw.spots = sw.spots.filter(function (x) { return x.id !== id; });
+      save();
+      render();
+      toast('Spot deleted');
+    } else {
+      spotModal(lake, sw, sp);
+    }
+  });
+}
+
+function spotModal(lake, sw, sp) {
+  var host = $('modalHost');
+  host.innerHTML = '<div class="modal-bg" id="modalBg"><div class="modal" role="dialog" aria-label="Spot">' +
+    '<h3>' + (sp ? 'Edit spot' : 'New spot') + ' — ' + esc(sw.name) + '</h3>' +
+    '<div class="field"><label for="m_name">Spot name</label><input id="m_name" placeholder="e.g. Spot 1" value="' + esc(sp ? sp.name : 'Spot ' + (sw.spots.length + 1)) + '"></div>' +
+    '<div class="row2">' +
+      '<div class="field"><label for="m_wraps">Distance <span class="opt">(wraps)</span></label><input id="m_wraps" type="number" min="0" step="0.25" inputmode="decimal" value="' + (sp ? sp.wraps : '') + '"></div>' +
+      '<div class="field"><label>Yards <span class="opt">(auto)</span></label><input id="m_yards" disabled value="' + (sp ? sp.yards : '') + '"></div>' +
+    '</div>' +
+    '<div class="field"><label for="m_marker">Marker / direction <span class="opt">(optional)</span></label><input id="m_marker" placeholder="e.g. towards the far-bank willow" value="' + esc(sp ? sp.marker || '' : '') + '"></div>' +
+    '<div class="row2">' +
+      '<div class="field"><label for="m_depth">Depth <span class="opt">(ft)</span></label><input id="m_depth" type="number" min="0" step="0.5" inputmode="decimal" value="' + (sp ? sp.depthFt : '') + '"></div>' +
+      '<div class="field"><label for="m_bottom">Bottom</label><select id="m_bottom">' + opts(state.config.bottomTypes, sp ? sp.bottom : '', 'Select…') + '</select></div>' +
+    '</div>' +
+    '<div class="field"><label for="m_notes">Notes <span class="opt">(optional)</span></label><textarea id="m_notes">' + esc(sp ? sp.notes || '' : '') + '</textarea></div>' +
+    '<div class="form-actions"><button class="primary" id="m_save">' + (sp ? 'Save' : 'Add spot') + '</button><button class="ghost" id="m_cancel">Cancel</button></div>' +
+  '</div></div>';
+
+  $('m_wraps').addEventListener('input', function () {
+    var w = parseFloat(this.value);
+    $('m_yards').value = isNaN(w) ? '' : wrapsToYards(w);
+  });
+  function close() { host.innerHTML = ''; }
+  $('m_cancel').addEventListener('click', close);
+  $('modalBg').addEventListener('click', function (e) { if (e.target === this) close(); });
+  $('m_save').addEventListener('click', function () {
+    var name = $('m_name').value.trim();
+    var wraps = parseFloat($('m_wraps').value);
+    var depth = parseFloat($('m_depth').value);
+    var bottom = $('m_bottom').value;
+    if (!name) { toast('Name the spot'); return; }
+    if (isNaN(wraps)) { toast('Enter the wraps'); return; }
+    if (isNaN(depth)) { toast('Enter the depth'); return; }
+    if (!bottom) { toast('Pick the bottom type'); return; }
+    var rec = sp || { id: uid() };
+    rec.name = name;
+    rec.wraps = wraps;
+    rec.yards = wrapsToYards(wraps);
+    rec.marker = $('m_marker').value.trim() || null;
+    rec.depthFt = depth;
+    rec.bottom = bottom;
+    rec.notes = $('m_notes').value.trim() || null;
+    if (!sp) sw.spots.push(rec);
+    save();
+    close();
+    render();
+    toast(sp ? 'Spot updated' : 'Spot added');
+  });
+}
+
+/* ---------- STATS ---------- */
+var statFilter = { lake: '', year: '' };
+function renderStats() {
+  var c = state.ui.country;
+  var lakes = lakesFor(c);
+  var years = [];
+  state.entries.forEach(function (e) {
+    if (e.country !== c) return;
+    var y = e.date.slice(0, 4);
+    if (years.indexOf(y) === -1) years.push(y);
+  });
+  years.sort().reverse();
+
+  var list = state.entries.filter(function (e) {
+    if (e.country !== c) return false;
+    if (statFilter.lake && e.lakeId !== statFilter.lake) return false;
+    if (statFilter.year && e.date.slice(0, 4) !== statFilter.year) return false;
+    return true;
+  });
+  var landed = list.filter(function (e) { return e.type === 'catch'; }).length;
+  var lost = list.length - landed;
+  var rate = list.length ? Math.round(landed / list.length * 100) : 0;
+
+  function tally(fn) {
+    var m = {};
+    list.forEach(function (e) {
+      var k = fn(e);
+      if (k) m[k] = (m[k] || 0) + 1;
+    });
+    return Object.keys(m).map(function (k) { return { k: k, n: m[k] }; }).sort(function (a, b) { return b.n - a.n; });
+  }
+  function bars(rows, cap) {
+    rows = rows.slice(0, cap || 10);
+    if (!rows.length) return '<div class="empty" style="padding:14px">No data yet</div>';
+    var max = rows[0].n;
+    return '<div class="bars">' + rows.map(function (r) {
+      return '<div class="bar"><span class="bl">' + esc(r.k) + '</span><span class="bt"><i style="width:' + Math.round(r.n / max * 100) + '%"></i></span><span class="bn">' + r.n + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  var bySwim = tally(function (e) {
+    if (statFilter.lake) return e.swim;
+    var lk = lakeById(e.lakeId);
+    return e.swim + (lk ? ' · ' + lk.name.replace(/ \(.*\)$/, '') : '');
+  });
+  var bySpot = tally(function (e) {
+    if (!e.spotId) return null;
+    var sp = spotById(lakeById(e.lakeId), e.swim, e.spotId);
+    return sp ? sp.name + ' · ' + e.swim : null;
+  });
+  var byMonth = (function () {
+    var names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var m = {};
+    list.forEach(function (e) {
+      var i = parseInt(e.date.slice(5, 7), 10) - 1;
+      m[i] = (m[i] || 0) + 1;
+    });
+    return Object.keys(m).map(function (i) { return { k: names[i], n: m[i], i: +i }; }).sort(function (a, b) { return a.i - b.i; });
+  })();
+  var byBait = tally(function (e) {
+    return e.hook && e.hook.bait ? e.hook.bait + (e.hook.colour ? ' · ' + e.hook.colour : '') : null;
+  });
+  var byRig = tally(function (e) { return e.rig && e.rig.type ? e.rig.type : null; });
+
+  $('view').innerHTML =
+    '<header><h1>Stats</h1><p class="sub">' + esc(c) + ' · catches and losses together = bites</p></header>' +
+    countryToggleHtml() +
+    '<div class="filters" style="grid-template-columns:1fr 1fr">' +
+      '<select id="st_lake"><option value="">All lakes</option>' + lakes.map(function (l) { return '<option value="' + esc(l.id) + '"' + (statFilter.lake === l.id ? ' selected' : '') + '>' + esc(l.name) + '</option>'; }).join('') + '</select>' +
+      '<select id="st_year"><option value="">All years</option>' + years.map(function (y) { return '<option' + (statFilter.year === y ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select>' +
+    '</div>' +
+    '<div class="mini">' +
+      '<div class="m"><div class="n">' + list.length + '</div><div class="l">Bites</div></div>' +
+      '<div class="m"><div class="n">' + landed + '</div><div class="l">Landed</div></div>' +
+      '<div class="m"><div class="n">' + rate + '%</div><div class="l">Land rate</div></div>' +
+    '</div>' +
+    '<div class="card"><h2>Bites by swim</h2>' + bars(bySwim) + '</div>' +
+    (bySpot.length ? '<div class="card"><h2>Bites by spot</h2>' + bars(bySpot) + '</div>' : '') +
+    '<div class="card"><h2>Bites by month</h2>' + bars(byMonth, 12) + '</div>' +
+    '<div class="card"><h2>Bites by hook bait</h2>' + bars(byBait) + '</div>' +
+    '<div class="card"><h2>Bites by rig</h2>' + bars(byRig) + '</div>';
+
+  bindCountry(function () { statFilter = { lake: '', year: '' }; render(); });
+  $('st_lake').addEventListener('change', function () { statFilter.lake = this.value; render(); });
+  $('st_year').addEventListener('change', function () { statFilter.year = this.value; render(); });
+}
+
+/* ---------- init ---------- */
+render();
+sendQueue();
+})();
+</script>
+</body>
+</html>
