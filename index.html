@@ -183,6 +183,7 @@ var PULL_URL = 'https://hook.eu2.make.com/x6fas5w5bq4nc3pj6fibgmh6d61h0dum';
 
 var KEY = 'carplog-v1';
 var PREPS = ['Whole', 'Chopped', 'Crushed'];
+var KORDA_PATTERNS = ['Wide Gape', 'Wide Gape X', 'Wide Gape XX', 'Kurv Shank', 'Kurv Shank X', 'Kurv Shank XX', 'Krank', 'Krank X', 'Krank Choddy', 'Choddy', 'Longshank X', 'Longshank Beaked', 'Mixa', 'Spinner', 'Klor', 'Kontinental', 'Straight Point', 'Kamakura Wide Gape X', 'Kamakura Krank', 'Kamakura Choddy'];
 
 function defaultConfig() {
   return {
@@ -209,7 +210,8 @@ function defaultConfig() {
     mixItems: ['Hemp', 'Pellets', 'Sweetcorn', 'Tigers', 'Particle mix'],
     additives: ['Smart Liquid — Sweetcorn (Mainline)', 'RNM Bait Soak (Innovate)', 'Squid-2T Bait Soak (Innovate)', 'Cod liver oil'],
     rigs: ['Ronnie/Spinner', 'Chod rig', 'Stiff hinge rig', 'Fluoro D rig', 'Slip D rig'],
-    hookPatterns: [],
+    hookBrands: ['Korda'],
+    hookPatterns: KORDA_PATTERNS.map(function (n) { return { brand: 'Korda', name: n }; }),
     lostReasons: ['Hook pull', 'Snag', 'Weed', 'Cut off'],
     bottomTypes: ['Gravel', 'Silt', 'Clay', 'Low-lying weed', 'Weed', 'Chod']
   };
@@ -225,6 +227,17 @@ function load() {
         s.queue = s.queue || [];
         s.ui = s.ui || {};
         s.ui.country = s.ui.country || 'UK';
+        if (!s.config.hookBrands) {
+          s.config.hookBrands = ['Korda'];
+          var oldHP = Array.isArray(s.config.hookPatterns) ? s.config.hookPatterns : [];
+          s.config.hookPatterns = KORDA_PATTERNS.map(function (n) { return { brand: 'Korda', name: n }; });
+          oldHP.forEach(function (p) {
+            if (typeof p === 'string' && p) {
+              s.config.hookPatterns.push({ brand: 'Other', name: p });
+              if (s.config.hookBrands.indexOf('Other') === -1) s.config.hookBrands.push('Other');
+            }
+          });
+        }
         return s;
       }
     }
@@ -340,7 +353,7 @@ function flatten(e, action) {
     mixBoilies: mixB,
     additives: (e.pattern && e.pattern.mix) ? e.pattern.mix.additives.join('; ') : '',
     rig: e.rig ? e.rig.type : '', rigLengthIn: e.rig && e.rig.lengthIn != null ? e.rig.lengthIn : '',
-    hookPattern: e.rig ? (e.rig.hookPattern || '') : '',
+    hookPattern: e.rig && e.rig.hookPattern ? e.rig.hookPattern + (e.rig.hookBrand ? ' (' + e.rig.hookBrand + ')' : '') : '',
     date: e.date, time: e.time, notes: e.notes || '', loggedAt: e.createdAt,
     raw: JSON.stringify(e)
   };
@@ -416,7 +429,11 @@ function entryFromFlat(v) {
     lostReason: v[16] || null,
     hook: { brand: v[17] || '', bait: v[18] || '', colour: v[19] || null },
     pattern: method ? { method: method, boilies: v[21] ? String(v[21]).split('; ') : [], mix: mix } : null,
-    rig: { type: v[25] || null, lengthIn: (v[26] === '' || v[26] == null) ? null : parseFloat(v[26]), hookPattern: v[27] || null },
+    rig: (function () {
+      var hp = v[27] ? String(v[27]) : '';
+      var m = hp.match(/^(.*?)\s*\((.*)\)$/);
+      return { type: v[25] || null, lengthIn: (v[26] === '' || v[26] == null) ? null : parseFloat(v[26]), hookPattern: hp ? (m ? m[1] : hp) : null, hookBrand: m ? m[2] : null };
+    })(),
     date: excelDateStr(v[28]),
     time: excelTimeStr(v[29]),
     notes: v[30] || null,
@@ -597,7 +614,11 @@ function importBackup() {
       if (!state.entries.some(function (x) { return x.id === e.id; })) { state.entries.push(e); added++; }
     });
     // merge config lists
-    ['brands', 'colours', 'patternBoilies', 'mixItems', 'additives', 'rigs', 'hookPatterns', 'lostReasons', 'bottomTypes', 'fishTypes'].forEach(function (k) {
+    (s.config.hookPatterns || []).forEach(function (p) {
+      if (typeof p === 'string') p = { brand: 'Other', name: p };
+      if (p && p.name && !state.config.hookPatterns.some(function (x) { return x.brand === p.brand && x.name === p.name; })) state.config.hookPatterns.push(p);
+    });
+    ['brands', 'hookBrands', 'colours', 'patternBoilies', 'mixItems', 'additives', 'rigs', 'lostReasons', 'bottomTypes', 'fishTypes'].forEach(function (k) {
       (s.config[k] || []).forEach(function (v) {
         if (state.config[k].indexOf(v) === -1) state.config[k].push(v);
       });
@@ -723,10 +744,13 @@ function renderForm() {
         '<button type="button" class="addbtn" id="addRig" aria-label="Add rig">+</button></div></div>' +
       '<div class="row2">' +
         '<div class="field"><label for="f_riglen">Rig length <span class="opt">(inches)</span></label><input id="f_riglen" type="number" min="0" step="0.5" inputmode="decimal" placeholder="—" value="' + (e && e.rig && e.rig.lengthIn != null ? e.rig.lengthIn : '') + '"></div>' +
-        '<div class="field"><label for="f_hookpat">Hook pattern</label><div class="withadd">' +
-          '<select id="f_hookpat">' + opts(state.config.hookPatterns, e && e.rig ? e.rig.hookPattern : '', '—') + '</select>' +
-          '<button type="button" class="addbtn" id="addHookPat" aria-label="Add hook pattern">+</button></div></div>' +
+        '<div class="field"><label for="f_hookbrand">Hook brand</label><div class="withadd">' +
+          '<select id="f_hookbrand">' + opts(state.config.hookBrands, (e && e.rig && e.rig.hookBrand) || 'Korda') + '</select>' +
+          '<button type="button" class="addbtn" id="addHookBrand" aria-label="Add hook brand">+</button></div></div>' +
       '</div>' +
+      '<div class="field"><label for="f_hookpat">Hook pattern</label><div class="withadd">' +
+        '<select id="f_hookpat"></select>' +
+        '<button type="button" class="addbtn" id="addHookPat" aria-label="Add hook pattern">+</button></div></div>' +
     '</div></div>' +
 
     '<div class="row2">' +
@@ -746,6 +770,7 @@ function renderForm() {
 
   refreshSpotSelect(e ? e.spotId : '');
   refreshColourSelect(e && e.hook ? e.hook.colour : '');
+  refreshHookPatSelect(e && e.rig ? e.rig.hookPattern : '');
   refreshMethodPanels();
   renderMixRows();
 
@@ -834,9 +859,23 @@ function renderForm() {
     var v = addToList(state.config.rigs, 'rig');
     if (v) $('f_rig').innerHTML = opts(state.config.rigs, v, 'Select…');
   });
+  $('f_hookbrand').addEventListener('change', function () { refreshHookPatSelect(''); });
+  $('addHookBrand').addEventListener('click', function () {
+    var v = addToList(state.config.hookBrands, 'hook brand');
+    if (v) { $('f_hookbrand').innerHTML = opts(state.config.hookBrands, v); refreshHookPatSelect(''); }
+  });
   $('addHookPat').addEventListener('click', function () {
-    var v = addToList(state.config.hookPatterns, 'hook pattern');
-    if (v) $('f_hookpat').innerHTML = opts(state.config.hookPatterns, v, '—');
+    var brand = $('f_hookbrand').value;
+    if (!brand) { toast('Pick a hook brand first'); return; }
+    var v = prompt('New hook pattern for ' + brand + ':');
+    if (!v || !v.trim()) return;
+    v = v.trim();
+    if (!state.config.hookPatterns.some(function (p) { return p.brand === brand && p.name.toLowerCase() === v.toLowerCase(); })) {
+      state.config.hookPatterns.push({ brand: brand, name: v });
+      save();
+    }
+    refreshHookPatSelect(v);
+    toast('Hook pattern added');
   });
 
   $('cancelForm').addEventListener('click', function () { go('home'); });
@@ -879,6 +918,12 @@ function refreshColourSelect(sel) {
   var bait = currentFormBait();
   var list = bait && bait.colours.length ? bait.colours : state.config.colours;
   $('f_colour').innerHTML = opts(list, sel, '—');
+}
+function hookPatternsFor(brand) {
+  return state.config.hookPatterns.filter(function (p) { return p.brand === brand; }).map(function (p) { return p.name; });
+}
+function refreshHookPatSelect(sel) {
+  $('f_hookpat').innerHTML = opts(hookPatternsFor($('f_hookbrand').value), sel, '—');
 }
 function refreshMethodPanels() {
   var m = $('f_method').value;
@@ -937,7 +982,8 @@ function submitEntry(ev) {
     rig: {
       type: $('f_rig').value || null,
       lengthIn: $('f_riglen').value === '' ? null : parseFloat($('f_riglen').value),
-      hookPattern: $('f_hookpat').value || null
+      hookPattern: $('f_hookpat').value || null,
+      hookBrand: $('f_hookpat').value ? ($('f_hookbrand').value || null) : null
     },
     pattern: null,
     fishType: null, weightOz: null, fishName: null, chipId: null, lostReason: null,
@@ -1077,7 +1123,7 @@ function entryCard(e, pbIds) {
     (e.chipId ? '<dt>Chip</dt><dd>…' + esc(e.chipId) + '</dd>' : '') +
     '<dt>Hook bait</dt><dd>' + esc([e.hook.brand, e.hook.bait, e.hook.colour].filter(Boolean).join(' · ')) + '</dd>' +
     (e.pattern ? '<dt>Pattern</dt><dd>' + esc(patternText(e.pattern)) + '</dd>' : '') +
-    (e.rig && e.rig.type ? '<dt>Rig</dt><dd>' + esc([e.rig.type, e.rig.lengthIn != null ? e.rig.lengthIn + '"' : null, e.rig.hookPattern].filter(Boolean).join(' · ')) + '</dd>' : '') +
+    (e.rig && e.rig.type ? '<dt>Rig</dt><dd>' + esc([e.rig.type, e.rig.lengthIn != null ? e.rig.lengthIn + '"' : null, e.rig.hookPattern ? e.rig.hookPattern + (e.rig.hookBrand ? ' (' + e.rig.hookBrand + ')' : '') : null].filter(Boolean).join(' · ')) + '</dd>' : '') +
     (e.notes ? '<dt>Notes</dt><dd>' + esc(e.notes) + '</dd>' : '') +
   '</dl>';
 
