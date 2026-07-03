@@ -177,8 +177,9 @@
 (function () {
 'use strict';
 
-/* Webhook for the Make -> OneDrive Excel pipeline. */
+/* Webhooks for the Make -> OneDrive Excel pipeline. */
 var WEBHOOK_URL = 'https://hook.eu2.make.com/wfwhof29v9xto1hyso29cvmilg1x69a8';
+var PULL_URL = 'https://hook.eu2.make.com/x6fas5w5bq4nc3pj6fibgmh6d61h0dum';
 
 var KEY = 'carplog-v1';
 var PREPS = ['Whole', 'Chopped', 'Crushed'];
@@ -340,7 +341,8 @@ function flatten(e, action) {
     additives: (e.pattern && e.pattern.mix) ? e.pattern.mix.additives.join('; ') : '',
     rig: e.rig ? e.rig.type : '', rigLengthIn: e.rig && e.rig.lengthIn != null ? e.rig.lengthIn : '',
     hookPattern: e.rig ? (e.rig.hookPattern || '') : '',
-    date: e.date, time: e.time, notes: e.notes || '', loggedAt: e.createdAt
+    date: e.date, time: e.time, notes: e.notes || '', loggedAt: e.createdAt,
+    raw: JSON.stringify(e)
   };
 }
 function enqueue(e, action) {
@@ -365,6 +367,122 @@ function sendQueue() {
     .catch(function () { sendQueue._busy = false; });
 }
 window.addEventListener('online', sendQueue);
+
+/* ---------- pull sync (Excel -> app) ---------- */
+function excelDateStr(v) {
+  if (typeof v === 'number') {
+    var dt = new Date(Date.UTC(1899, 11, 30));
+    dt.setUTCDate(dt.getUTCDate() + Math.round(v));
+    return dt.toISOString().slice(0, 10);
+  }
+  return String(v || '').slice(0, 10);
+}
+function excelTimeStr(v) {
+  if (typeof v === 'number') {
+    var mins = Math.round((v % 1) * 1440);
+    return String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+  }
+  return String(v || '').slice(0, 5);
+}
+function entryFromFlat(v) {
+  var country = v[3] || 'UK';
+  var lk = null;
+  lakesFor(country).forEach(function (l) { if (l.name === v[4]) lk = l; });
+  var method = v[20] || '', mix = null;
+  if (method === 'Bait boat' || method === 'Spod') {
+    mix = {
+      items: v[22] ? String(v[22]).split('; ') : [],
+      boilies: v[23] ? String(v[23]).split('; ').map(function (s) {
+        var m = s.match(/^(.*?)(?:\s*\((.*)\))?$/);
+        return {
+          name: m ? m[1] : s,
+          prep: (m && m[2]) ? m[2].split(', ').map(function (p) { return p.charAt(0).toUpperCase() + p.slice(1); }) : []
+        };
+      }) : [],
+      additives: v[24] ? String(v[24]).split('; ') : []
+    };
+  }
+  return {
+    id: String(v[1]),
+    type: v[2] === 'lost' ? 'lost' : 'catch',
+    country: country,
+    lakeId: lk ? lk.id : 'lk-' + String(v[1]),
+    swim: v[5] ? String(v[5]) : '',
+    spotId: null,
+    fishType: v[11] || null,
+    weightOz: (v[13] === '' || v[13] == null) ? null : parseInt(v[13], 10),
+    fishName: v[14] || null,
+    chipId: v[15] !== '' && v[15] != null ? String(v[15]) : null,
+    lostReason: v[16] || null,
+    hook: { brand: v[17] || '', bait: v[18] || '', colour: v[19] || null },
+    pattern: method ? { method: method, boilies: v[21] ? String(v[21]).split('; ') : [], mix: mix } : null,
+    rig: { type: v[25] || null, lengthIn: (v[26] === '' || v[26] == null) ? null : parseFloat(v[26]), hookPattern: v[27] || null },
+    date: excelDateStr(v[28]),
+    time: excelTimeStr(v[29]),
+    notes: v[30] || null,
+    createdAt: String(v[31] || '')
+  };
+}
+function ensureConfigFor(entry, v) {
+  var lk = lakeById(entry.lakeId);
+  if (!lk) {
+    lk = { id: entry.lakeId, name: v[4] ? String(v[4]) : 'Unknown lake', country: entry.country, swims: [] };
+    state.config.lakes.push(lk);
+  }
+  if (entry.swim && !swimObj(lk, entry.swim)) lk.swims.push({ name: entry.swim, spots: [] });
+}
+function pullSync(manual) {
+  if (!PULL_URL || pullSync._busy) return;
+  if (!navigator.onLine) { if (manual) toast('No connection'); return; }
+  pullSync._busy = true;
+  fetch(PULL_URL, { method: 'POST' })
+    .then(function (r) { return r.text(); })
+    .then(function (text) {
+      var clean = text.replace(/[\u0000-\u001F]/g, function (c) {
+        return c === '\n' ? '\\n' : c === '\r' ? '\\r' : c === '\t' ? '\\t' : '';
+      });
+      var data = JSON.parse(clean);
+      var rows = (data && data.value) ? data.value : [];
+      rows.sort(function (a, b) {
+        return String((a.values[0] || [])[31] || '').localeCompare(String((b.values[0] || [])[31] || ''));
+      });
+      var added = 0, updated = 0;
+      rows.forEach(function (rw) {
+        var v = rw.values && rw.values[0];
+        if (!v || !v[1]) return;
+        var action = v[0], id = String(v[1]);
+        if (state.queue.some(function (q) { return q.id === id; })) return; // local changes not yet pushed win
+        var idx = -1;
+        state.entries.forEach(function (x, i) { if (x.id === id) idx = i; });
+        if (action === 'delete') {
+          if (idx >= 0) { state.entries.splice(idx, 1); updated++; }
+          return;
+        }
+        var entry = null;
+        if (v[32]) { try { entry = JSON.parse(v[32]); } catch (e) {} }
+        if (!entry) {
+          if (idx >= 0) return; // keep the richer local copy
+          entry = entryFromFlat(v);
+        }
+        if (!entry || !entry.id) return;
+        ensureConfigFor(entry, v);
+        if (idx >= 0) {
+          if (JSON.stringify(state.entries[idx]) !== JSON.stringify(entry)) { state.entries[idx] = entry; updated++; }
+        } else {
+          state.entries.push(entry);
+          added++;
+        }
+      });
+      pullSync._busy = false;
+      if (added || updated) { save(); render(); }
+      if (manual) toast(added || updated ? 'Synced — ' + added + ' new, ' + updated + ' updated' : 'Up to date');
+      else if (added) toast('Synced ' + added + ' entr' + (added === 1 ? 'y' : 'ies') + ' from your other devices');
+    })
+    .catch(function () {
+      pullSync._busy = false;
+      if (manual) toast('Sync failed — try again');
+    });
+}
 
 /* ---------- navigation ---------- */
 function go(v) {
@@ -438,15 +556,17 @@ function renderHome() {
     '<div class="card"><h2>Personal bests — ' + esc(c) + '</h2><table class="pb">' + pbRows + '</table></div>' +
     (queued ? '<p class="syncnote">' + queued + ' entr' + (queued === 1 ? 'y' : 'ies') + ' waiting to sync — will send when online.</p>' : '') +
     '<div class="backup">' +
+      '<button class="ghost" id="syncBtn">Sync now</button>' +
       '<button class="ghost" id="exportBtn">Export backup</button>' +
       '<button class="ghost" id="importBtn">Import backup</button>' +
       '<input type="file" id="importFile" accept="application/json" hidden>' +
-      '<span class="note">Backups include everything — catches, spots and your lists.</span>' +
+      '<span class="note">Syncs automatically when you open the app. Backups include everything — catches, spots and your lists.</span>' +
     '</div>';
 
   bindCountry();
   $('btnCatch').addEventListener('click', function () { openForm('catch'); });
   $('btnLost').addEventListener('click', function () { openForm('lost'); });
+  $('syncBtn').addEventListener('click', function () { pullSync(true); });
   $('exportBtn').addEventListener('click', exportBackup);
   $('importBtn').addEventListener('click', function () { $('importFile').click(); });
   $('importFile').addEventListener('change', importBackup);
@@ -1202,6 +1322,7 @@ function renderStats() {
 /* ---------- init ---------- */
 render();
 sendQueue();
+pullSync();
 })();
 </script>
 </body>
