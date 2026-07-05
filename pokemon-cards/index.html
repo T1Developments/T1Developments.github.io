@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Missing Cards</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Missing Cards">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --bg:#f6f5f2; --card:#ffffff; --border:#e3e1db; --text:#1f1f1d; --muted:#8a887f;
+  --accent:#d84343; --accent-soft:#fbe9e9; --green:#1d9e75; --green-soft:#e1f5ee;
+  --purple:#534ab7; --purple-soft:#eeedfe; --coral:#993c1d; --coral-soft:#faece7;
+  --amber:#854f0b; --amber-soft:#faeeda; --teal:#0f6e56; --teal-soft:#e1f5ee;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0; padding:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  overscroll-behavior-y:contain}
+header{position:sticky; top:0; z-index:10; background:var(--bg);
+  padding:calc(env(safe-area-inset-top) + 12px) 16px 8px; display:flex; align-items:center; gap:10px}
+header h1{font-size:20px; font-weight:600; margin:0; flex:1}
+.tally{font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums}
+.back{border:none; background:none; font-size:22px; padding:4px 8px 4px 0; color:var(--text); cursor:pointer; display:none}
+main{padding:0 16px calc(env(safe-area-inset-bottom) + 76px)}
+.search{width:100%; padding:10px 14px; font-size:16px; border:1px solid var(--border);
+  border-radius:12px; background:var(--card); margin:4px 0 12px; outline:none}
+.sectionlabel{font-size:11px; letter-spacing:.06em; color:var(--muted); margin:16px 2px 6px; text-transform:uppercase}
+.setrow{display:flex; align-items:center; gap:12px; width:100%; background:var(--card);
+  border:1px solid var(--border); border-radius:14px; padding:13px 14px; margin-bottom:8px;
+  font-size:16px; font-weight:500; cursor:pointer; text-align:left; color:var(--text)}
+.setrow .cnt{margin-left:auto; background:var(--accent-soft); color:var(--accent);
+  font-size:13px; font-weight:600; border-radius:999px; padding:3px 11px; font-variant-numeric:tabular-nums}
+.setrow .chev{color:var(--muted); font-size:15px}
+.chips{display:flex; gap:6px; overflow-x:auto; padding:2px 0 12px; -webkit-overflow-scrolling:touch}
+.chip{flex:0 0 auto; border:1px solid var(--border); background:var(--card); border-radius:999px;
+  padding:6px 13px; font-size:13px; font-weight:500; color:var(--text); cursor:pointer}
+.chip.on{background:var(--text); color:#fff; border-color:var(--text)}
+.grid{display:grid; grid-template-columns:repeat(3,1fr); gap:9px}
+@media(min-width:520px){.grid{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:760px){.grid{grid-template-columns:repeat(6,1fr)}}
+.tile{position:relative; background:var(--card); border:1px solid var(--border); border-radius:12px;
+  overflow:hidden; cursor:pointer; display:flex; flex-direction:column}
+.tile img{width:100%; aspect-ratio:5/7; object-fit:cover; display:block; background:#eceae4}
+.tile .noimg{width:100%; aspect-ratio:5/7; display:flex; align-items:center; justify-content:center;
+  background:#eceae4; color:#b8b5aa; font-size:30px}
+.tile .info{padding:6px 7px 8px; display:flex; flex-direction:column; gap:3px}
+.tile .nm{font-size:11.5px; font-weight:600; line-height:1.25; overflow:hidden; display:-webkit-box;
+  -webkit-line-clamp:2; -webkit-box-orient:vertical; min-height:2.5em}
+.tile .no{font-size:11px; color:var(--muted)}
+.vb{font-size:10px; font-weight:600; border-radius:999px; padding:2px 7px; align-self:flex-start}
+.confirm{position:absolute; inset:0; background:rgba(255,255,255,.96); display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:10px; padding:8px; text-align:center}
+.confirm b{font-size:13px}
+.confirm .btns{display:flex; gap:8px}
+.confirm button{border:none; border-radius:10px; padding:9px 16px; font-size:15px; font-weight:600; cursor:pointer}
+.confirm .yes{background:var(--green); color:#fff}
+.confirm .no{background:#eceae4; color:var(--text)}
+nav{position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--border);
+  display:flex; justify-content:space-around; padding:8px 0 calc(env(safe-area-inset-bottom) + 8px); z-index:10}
+nav button{border:none; background:none; font-size:11px; color:var(--muted); cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; gap:2px; width:80px}
+nav button.on{color:var(--accent)}
+nav button svg{width:24px; height:24px}
+.toast{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 86px);
+  background:var(--text); color:#fff; border-radius:12px; padding:11px 16px; font-size:14px;
+  display:flex; gap:14px; align-items:center; z-index:20; box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.toast button{border:none; background:none; color:#8ecfff; font-weight:600; font-size:14px; cursor:pointer; padding:0}
+.bar{background:#eceae4; border-radius:999px; height:8px; overflow:hidden; flex:1}
+.bar i{display:block; height:100%; background:var(--green); border-radius:999px}
+.prow{display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--border);
+  border-radius:14px; padding:12px 14px; margin-bottom:8px; font-size:14px}
+.prow .lbl{width:44%; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.prow .num{font-size:12px; color:var(--muted); min-width:58px; text-align:right; font-variant-numeric:tabular-nums}
+.bigstat{display:flex; gap:10px; margin:4px 0 14px}
+.bigstat>div{flex:1; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px 14px}
+.bigstat .v{font-size:24px; font-weight:600; font-variant-numeric:tabular-nums}
+.bigstat .l{font-size:12px; color:var(--muted); margin-top:2px}
+.empty{text-align:center; color:var(--muted); padding:40px 20px; font-size:15px}
+.pendnote{font-size:12px; color:var(--muted); text-align:center; margin:10px 0}
+</style>
+</head>
+<body>
+<header>
+  <button class="back" id="backBtn" aria-label="Back">&#8592;</button>
+  <h1 id="title">Missing cards</h1>
+  <span class="tally" id="tally"></span>
+</header>
+<main id="main"></main>
+<nav>
+  <button id="nav-sets" class="on" aria-label="Sets">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="12" height="16" rx="2"/><path d="M17 4h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-2"/></svg>
+    Sets</button>
+  <button id="nav-search" aria-label="Search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><path d="m21 21-6-6"/></svg>
+    Search</button>
+  <button id="nav-progress" aria-label="Progress">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><rect x="5" y="12" width="3" height="8"/><rect x="10.5" y="7" width="3" height="13"/><rect x="16" y="3" width="3" height="17"/></svg>
+    Progress</button>
+</nav>
+<script src="data.js"></script>
+<script>
+// ---- Config: Make webhook URLs get filled in during Phase 2 ----
+const CONFIG = {
+  loadUrl: '',   // GET current list from Excel via Make
+  foundUrl: ''   // POST found card id -> Make deletes the Excel row
+};
+
+const LS_FOUND = 'pokecards-found-v1';   // [{id, at}] everything ever ticked off
+const LS_QUEUE = 'pokecards-queue-v1';   // ids not yet confirmed by the webhook
+
+let found = JSON.parse(localStorage.getItem(LS_FOUND) || '[]');
+let queue = JSON.parse(localStorage.getItem(LS_QUEUE) || '[]');
+let foundSet = new Set(found.map(f => f.id));
+let view = { screen: 'sets' };   // sets | set | search | progress
+let toastTimer = null, pendingUndo = null;
+
+const VCOLORS = {
+  'Master Ball': ['var(--purple-soft)','var(--purple)'],
+  'Poke Ball':   ['var(--coral-soft)','var(--coral)'],
+  'IR/SIR':      ['var(--amber-soft)','var(--amber)'],
+  'Reverse':     ['var(--teal-soft)','var(--teal)'],
+  'Holo':        ['var(--amber-soft)','var(--amber)'],
+  'Non Holo':    ['#eceae4','#5f5e5a'],
+  'SR/SIR':      ['var(--amber-soft)','var(--amber)'],
+  'Normal':      ['#eceae4','#5f5e5a']
+};
+
+function save() {
+  localStorage.setItem(LS_FOUND, JSON.stringify(found));
+  localStorage.setItem(LS_QUEUE, JSON.stringify(queue));
+}
+function remaining() { return CARDS.filter(c => !foundSet.has(c.i)); }
+function esc(s) { return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+function setNav(which) {
+  for (const k of ['sets','search','progress'])
+    document.getElementById('nav-'+k).classList.toggle('on', k === which);
+}
+
+function render() {
+  const main = document.getElementById('main');
+  const rem = remaining();
+  document.getElementById('tally').textContent = rem.length.toLocaleString() + ' to find';
+  const back = document.getElementById('backBtn');
+  back.style.display = view.screen === 'set' ? 'block' : 'none';
+
+  if (view.screen === 'sets') {
+    document.getElementById('title').textContent = 'Missing cards';
+    setNav('sets');
+    const bySet = {};
+    for (const c of rem) (bySet[c.s] = bySet[c.s] || { sec: c.c, n: 0 }).n++;
+    const entries = Object.entries(bySet).sort((a,b) => b[1].n - a[1].n);
+    let html = '';
+    for (const sec of ['Main','Prize Packs']) {
+      const rows = entries.filter(([,v]) => v.sec === sec);
+      if (!rows.length) continue;
+      html += `<div class="sectionlabel">${sec === 'Main' ? 'Main sets' : 'Prize packs'}</div>`;
+      for (const [name, v] of rows)
+        html += `<button class="setrow" onclick="openSet('${esc(name).replace(/'/g,"\\'")}')">${esc(name)}<span class="cnt">${v.n}</span><span class="chev">&#8250;</span></button>`;
+    }
+    if (!entries.length) html = `<div class="empty">Collection complete. Every card found!</div>`;
+    main.innerHTML = html + pendingNote();
+  }
+
+  if (view.screen === 'set') {
+    document.getElementById('title').textContent = view.set;
+    setNav('sets');
+    const cards = remaining().filter(c => c.s === view.set);
+    const variants = [...new Set(cards.map(c => c.v))];
+    let html = '';
+    if (variants.length > 1) {
+      html += '<div class="chips">';
+      html += `<button class="chip ${!view.variant ? 'on' : ''}" onclick="filterVariant('')">All</button>`;
+      for (const v of variants)
+        html += `<button class="chip ${view.variant === v ? 'on' : ''}" onclick="filterVariant('${esc(v)}')">${esc(v)}</button>`;
+      html += '</div>';
+    }
+    const show = view.variant ? cards.filter(c => c.v === view.variant) : cards;
+    html += '<div class="grid">' + show.map(tile).join('') + '</div>';
+    if (!show.length) html = `<div class="empty">Set complete!</div>`;
+    main.innerHTML = html;
+  }
+
+  if (view.screen === 'search') {
+    document.getElementById('title').textContent = 'Search';
+    setNav('search');
+    main.innerHTML = `<input class="search" id="q" type="search" placeholder="Card name, number or set" value="${esc(view.q || '')}" oninput="doSearch(this.value)">
+      <div class="grid" id="results"></div>`;
+    doSearch(view.q || '');
+    if (!view.q) document.getElementById('q').focus();
+  }
+
+  if (view.screen === 'progress') {
+    document.getElementById('title').textContent = 'Progress';
+    setNav('progress');
+    const total = CARDS.length, done = found.length;
+    const bySet = {};
+    for (const c of CARDS) {
+      const e = bySet[c.s] = bySet[c.s] || { total: 0, done: 0 };
+      e.total++; if (foundSet.has(c.i)) e.done++;
+    }
+    let html = `<div class="bigstat">
+      <div><div class="v">${done.toLocaleString()}</div><div class="l">found so far</div></div>
+      <div><div class="v">${(total - done).toLocaleString()}</div><div class="l">still missing</div></div>
+    </div>`;
+    for (const [name, e] of Object.entries(bySet).sort((a,b) => (b[1].done/b[1].total) - (a[1].done/a[1].total))) {
+      const pct = Math.round(e.done / e.total * 100);
+      html += `<div class="prow"><span class="lbl">${esc(name)}</span><span class="bar"><i style="width:${pct}%"></i></span><span class="num">${e.done}/${e.total}</span></div>`;
+    }
+    main.innerHTML = html + pendingNote();
+  }
+}
+
+function pendingNote() {
+  if (!queue.length) return '';
+  const wired = CONFIG.foundUrl ? 'waiting for signal' : 'will sync once the Excel link goes live';
+  return `<div class="pendnote">${queue.length} found card${queue.length > 1 ? 's' : ''} ${wired}</div>`;
+}
+
+function tile(c) {
+  const [bg, fg] = VCOLORS[c.v] || VCOLORS['Normal'];
+  const img = c.g
+    ? `<img loading="lazy" src="${esc(c.g)}/low.webp" alt="" onerror="this.outerHTML='<div class=noimg>&#9711;</div>'">`
+    : `<div class="noimg">&#9711;</div>`;
+  const vb = c.v !== 'Normal' ? `<span class="vb" style="background:${bg};color:${fg}">${esc(c.v)}</span>` : '';
+  return `<div class="tile" id="t-${esc(c.i)}" onclick="askFound('${esc(c.i)}')">
+    ${img}<div class="info"><span class="nm">${esc(c.m || 'Card ' + c.n)}</span><span class="no">#${esc(c.n)}${c.c === 'Prize Packs' ? '' : ' &middot; ' + esc(c.s)}</span>${vb}</div>
+  </div>`;
+}
+
+function openSet(name) { view = { screen: 'set', set: name, variant: '' }; render(); scrollTo(0,0); }
+function filterVariant(v) { view.variant = v; render(); }
+function doSearch(q) {
+  view.q = q;
+  const el = document.getElementById('results');
+  if (!q || q.length < 2) { el.innerHTML = ''; return; }
+  const t = q.toLowerCase();
+  const hits = remaining().filter(c =>
+    (c.m && c.m.toLowerCase().includes(t)) || c.s.toLowerCase().includes(t) || String(c.n).toLowerCase().includes(t)
+  ).slice(0, 60);
+  el.innerHTML = hits.map(tile).join('') || `<div class="empty" style="grid-column:1/-1">No matches</div>`;
+}
+
+function askFound(id) {
+  const c = CARDS.find(x => x.i === id);
+  const t = document.getElementById('t-' + id);
+  if (!t || t.querySelector('.confirm')) return;
+  const d = document.createElement('div');
+  d.className = 'confirm';
+  d.innerHTML = `<b>Found ${esc(c.m || '#' + c.n)}?</b><div class="btns">
+    <button class="yes">&#10003; Yes</button><button class="no">&#10005;</button></div>`;
+  d.querySelector('.yes').onclick = e => { e.stopPropagation(); markFound(id); };
+  d.querySelector('.no').onclick = e => { e.stopPropagation(); d.remove(); };
+  t.appendChild(d);
+}
+
+function markFound(id) {
+  found.push({ id, at: new Date().toISOString() });
+  foundSet.add(id);
+  queue.push(id);
+  save(); render(); flushQueue();
+  showToast(id);
+}
+
+function showToast(id) {
+  clearTimeout(toastTimer);
+  if (pendingUndo) pendingUndo.remove();
+  const c = CARDS.find(x => x.i === id);
+  const d = document.createElement('div');
+  d.className = 'toast';
+  d.innerHTML = `<span>Found: ${esc(c.m || '#' + c.n)}</span><button>Undo</button>`;
+  d.querySelector('button').onclick = () => {
+    found = found.filter(f => f.id !== id);
+    queue = queue.filter(q => q !== id);
+    foundSet.delete(id);
+    save(); d.remove(); render();
+  };
+  document.body.appendChild(d);
+  pendingUndo = d;
+  toastTimer = setTimeout(() => d.remove(), 5000);
+}
+
+async function flushQueue() {
+  if (!CONFIG.foundUrl || !queue.length || !navigator.onLine) return;
+  const batch = [...queue];
+  for (const id of batch) {
+    try {
+      const r = await fetch(CONFIG.foundUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      if (r.ok) { queue = queue.filter(q => q !== id); save(); }
+      else break;
+    } catch { break; }
+  }
+  render();
+}
+
+document.getElementById('backBtn').onclick = () => { view = { screen: 'sets' }; render(); };
+document.getElementById('nav-sets').onclick = () => { view = { screen: 'sets' }; render(); };
+document.getElementById('nav-search').onclick = () => { view = { screen: 'search', q: '' }; render(); };
+document.getElementById('nav-progress').onclick = () => { view = { screen: 'progress' }; render(); };
+window.addEventListener('online', flushQueue);
+
+render();
+flushQueue();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
