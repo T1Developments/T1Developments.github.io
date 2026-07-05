@@ -1,4 +1,4 @@
-const SHELL = 'missing-cards-v1';
+const SHELL = 'missing-cards-v2';
 const IMGS = 'missing-cards-imgs-v1';
 const SHELL_FILES = ['./', 'index.html', 'data.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 

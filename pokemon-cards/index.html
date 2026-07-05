@@ -88,6 +88,7 @@ nav button svg{width:24px; height:24px}
   <button class="back" id="backBtn" aria-label="Back">&#8592;</button>
   <h1 id="title">Missing cards</h1>
   <span class="tally" id="tally"></span>
+  <button class="back" id="syncBtn" aria-label="Sync now" style="display:block;font-size:17px;padding:4px 0 4px 8px">&#8635;</button>
 </header>
 <main id="main"></main>
 <nav>
@@ -103,20 +104,22 @@ nav button svg{width:24px; height:24px}
 </nav>
 <script src="data.js"></script>
 <script>
-// ---- Config: Make webhook URLs get filled in during Phase 2 ----
+// ---- Make webhooks (Phase 2) ----
 const CONFIG = {
-  loadUrl: '',   // GET current list from Excel via Make
-  foundUrl: ''   // POST found card id -> Make deletes the Excel row
+  loadUrl: 'https://hook.eu2.make.com/xzs7al2chgoiipnrnnm8rd30p73j3cn2',   // pull current list from Excel
+  foundUrl: 'https://hook.eu2.make.com/qeyi75ihbtv525v22g3zkdigfj7bb7nb'   // delete found card's Excel row
 };
 
-const LS_FOUND = 'pokecards-found-v1';   // [{id, at}] everything ever ticked off
+const LS_FOUND = 'pokecards-found-v1';   // [{id, at}] everything ever ticked off on this device
 const LS_QUEUE = 'pokecards-queue-v1';   // ids not yet confirmed by the webhook
+const LS_SERVER = 'pokecards-server-v1'; // last list pulled from Excel
 
 let found = JSON.parse(localStorage.getItem(LS_FOUND) || '[]');
 let queue = JSON.parse(localStorage.getItem(LS_QUEUE) || '[]');
+let serverList = JSON.parse(localStorage.getItem(LS_SERVER) || 'null');
 let foundSet = new Set(found.map(f => f.id));
 let view = { screen: 'sets' };   // sets | set | search | progress
-let toastTimer = null, pendingUndo = null;
+let toastTimer = null, pendingUndo = null, syncing = false;
 
 const VCOLORS = {
   'Master Ball': ['var(--purple-soft)','var(--purple)'],
@@ -133,7 +136,12 @@ function save() {
   localStorage.setItem(LS_FOUND, JSON.stringify(found));
   localStorage.setItem(LS_QUEUE, JSON.stringify(queue));
 }
-function remaining() { return CARDS.filter(c => !foundSet.has(c.i)); }
+function activeCards() {
+  if (!serverList) return CARDS;
+  const onServer = new Set(serverList.ids);
+  return CARDS.filter(c => onServer.has(c.i)).concat(serverList.extras || []);
+}
+function remaining() { return activeCards().filter(c => !foundSet.has(c.i)); }
 function esc(s) { return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 
 function setNav(which) {
@@ -197,11 +205,12 @@ function render() {
   if (view.screen === 'progress') {
     document.getElementById('title').textContent = 'Progress';
     setNav('progress');
-    const total = CARDS.length, done = found.length;
+    const remIds = new Set(remaining().map(c => c.i));
+    const total = CARDS.length, done = CARDS.filter(c => !remIds.has(c.i)).length;
     const bySet = {};
     for (const c of CARDS) {
       const e = bySet[c.s] = bySet[c.s] || { total: 0, done: 0 };
-      e.total++; if (foundSet.has(c.i)) e.done++;
+      e.total++; if (!remIds.has(c.i)) e.done++;
     }
     let html = `<div class="bigstat">
       <div><div class="v">${done.toLocaleString()}</div><div class="l">found so far</div></div>
@@ -216,9 +225,9 @@ function render() {
 }
 
 function pendingNote() {
-  if (!queue.length) return '';
-  const wired = CONFIG.foundUrl ? 'waiting for signal' : 'will sync once the Excel link goes live';
-  return `<div class="pendnote">${queue.length} found card${queue.length > 1 ? 's' : ''} ${wired}</div>`;
+  const when = serverList ? new Date(serverList.at).toLocaleString() : 'never';
+  const q = queue.length ? `${queue.length} found card${queue.length > 1 ? 's' : ''} waiting to sync &middot; ` : '';
+  return `<div class="pendnote">${q}last synced with Excel: ${when}</div>`;
 }
 
 function tile(c) {
@@ -285,29 +294,62 @@ function showToast(id) {
 }
 
 async function flushQueue() {
-  if (!CONFIG.foundUrl || !queue.length || !navigator.onLine) return;
+  if (!CONFIG.foundUrl || !queue.length || !navigator.onLine) return false;
   const batch = [...queue];
+  let sent = false;
   for (const id of batch) {
     try {
-      const r = await fetch(CONFIG.foundUrl, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id })
-      });
-      if (r.ok) { queue = queue.filter(q => q !== id); save(); }
+      const r = await fetch(CONFIG.foundUrl + '?id=' + encodeURIComponent(id), { cache: 'no-store' });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && j.ok) { queue = queue.filter(q => q !== id); sent = true; save(); }
       else break;
     } catch { break; }
   }
   render();
+  return sent;
+}
+
+async function syncFromServer() {
+  if (!CONFIG.loadUrl || !navigator.onLine || syncing) return;
+  syncing = true;
+  try {
+    const r = await fetch(CONFIG.loadUrl, { cache: 'no-store' });
+    const d = await r.json();
+    const rows = (d.value || []).map(x => x.values[0]);
+    const known = new Set(CARDS.map(c => c.i));
+    serverList = {
+      ids: rows.map(v => String(v[0])),
+      extras: rows.filter(v => !known.has(String(v[0]))).map(v => ({
+        i: String(v[0]), c: String(v[1] || 'Main'), s: String(v[2] || 'Other'),
+        n: String(v[3] || ''), v: String(v[4] || 'Normal'), m: String(v[5] || ''), g: ''
+      })),
+      at: Date.now()
+    };
+    localStorage.setItem(LS_SERVER, JSON.stringify(serverList));
+    foundSet = new Set(queue);   // server is now the truth; only unsent ticks overlay it
+    render();
+  } catch {} finally { syncing = false; }
+}
+
+async function fullSync() {
+  await flushQueue();
+  await syncFromServer();
 }
 
 document.getElementById('backBtn').onclick = () => { view = { screen: 'sets' }; render(); };
+document.getElementById('syncBtn').onclick = async e => {
+  const b = e.currentTarget; b.style.opacity = '.4';
+  await fullSync();
+  b.style.opacity = '1';
+};
 document.getElementById('nav-sets').onclick = () => { view = { screen: 'sets' }; render(); };
 document.getElementById('nav-search').onclick = () => { view = { screen: 'search', q: '' }; render(); };
 document.getElementById('nav-progress').onclick = () => { view = { screen: 'progress' }; render(); };
-window.addEventListener('online', flushQueue);
+window.addEventListener('online', fullSync);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fullSync(); });
 
 render();
-flushQueue();
+fullSync();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
