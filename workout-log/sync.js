@@ -73,7 +73,13 @@ const Cloud = {
       headers:{'apikey':this.cfg.anonKey,'Content-Type':'application/json'},
       body:JSON.stringify({refresh_token:s.refresh_token})
     });
-    if(!res.ok){ this.signOut(); throw new Error('Your sign-in expired. Please sign in again.'); }
+    if(!res.ok){
+      // Only throw the sign-in away if the server actually rejected it.
+      // A 500, a gateway hiccup or bad wifi must not sign anyone out —
+      // they'd be typing their password back in for no reason.
+      if(res.status===400 || res.status===401) { this.signOut(); throw new Error('Your sign-in expired. Please sign in again.'); }
+      throw new Error("Couldn't reach the server — you're still signed in, it'll sync later.");
+    }
     const body=await res.json();
     body.expires_at = Date.now() + ((body.expires_in||3600)*1000);
     this._setSession(body);
