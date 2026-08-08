@@ -225,6 +225,7 @@
       <div class="frow"><label>What's your name?</label><input id="w-name" placeholder="Joe" autocomplete="off"></div>
       <div class="frow"><label>Pick a colour</label><div id="w-colors"></div></div>
       <button class="btn btn-primary" onclick="finishWelcome()">Get started</button>
+      <div id="w-signin"></div>
     </section>
 
     <!-- SIGN IN -->
@@ -527,6 +528,11 @@ function setHeader(t,s){
 let _wColor=PALETTE[0];
 function renderWelcome(){
   $('#w-colors').innerHTML=colorPickerHTML(_wColor,'pickWelcomeColor');
+  /* Tapping "just use this phone" by mistake used to strand people here
+     with no way back to signing in. */
+  $('#w-signin').innerHTML = (typeof Cloud!=='undefined' && Cloud.configured() && !Cloud.signedIn())
+    ? `<button class="btn btn-ghost btn-sm" onclick="clearSkip();go('signin')">I've got an account — sign me in instead</button>`
+    : '';
   $('#hdr-title').textContent='Work Out Log';
   $('#hdr-sub').textContent='Training, tracked';
   go('welcome');
