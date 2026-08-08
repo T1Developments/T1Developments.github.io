@@ -64,6 +64,20 @@ const Cloud = {
 
   signOut(){ this._setSession(null); },
 
+  /* So whoever's account it is can set their own password after first
+     sign-in, rather than living with the one someone else chose. */
+  async changePassword(pw){
+    const token=await this._freshToken();
+    const res=await fetch(this.cfg.url+'/auth/v1/user',{
+      method:'PUT',
+      headers:{'apikey':this.cfg.anonKey,'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({password:pw})
+    });
+    const body=await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(body.msg||body.error_description||body.message||'Could not change the password.');
+    return true;
+  },
+
   async _freshToken(){
     const s=this.session();
     if(!s) throw new Error('Not signed in');

@@ -1393,7 +1393,32 @@ function syncStatusHTML(){
       <div style="font-size:12px;color:var(--muted);margin-top:2px">Last synced: ${esc(when)}</div>${problem}
     </div>
     <button class="btn btn-ghost btn-sm" onclick="Cloud.sync().then(()=>{renderPeople();toast('Synced')})">Sync now</button>
+    <button class="btn btn-ghost btn-sm" onclick="changePasswordPrompt()">Change my password</button>
     <button class="btn btn-ghost btn-sm" onclick="Cloud.signOut();renderPeople();toast('Signed out')">Sign out</button>`;
+}
+
+function changePasswordPrompt(){
+  openModal(`<h3>Change my password</h3>
+    <p style="color:var(--muted);font-size:13px;margin-top:-8px">Only you will know the new one. You'll stay signed in on this phone.</p>
+    <div class="frow"><label>New password</label><input type="password" id="cp-a" autocomplete="new-password" placeholder="At least 6 characters"></div>
+    <div class="frow"><label>Type it again</label><input type="password" id="cp-b" autocomplete="new-password"></div>
+    <div id="cp-error" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:var(--danger);font-size:13px;padding:11px 13px;border-radius:12px;margin-bottom:12px"></div>
+    <button class="btn btn-primary" id="cp-go" onclick="doChangePassword()">Save new password</button>
+    <button class="btn btn-ghost btn-sm" onclick="closeModal()">Cancel</button>`);
+}
+async function doChangePassword(){
+  const a=$('#cp-a').value, b=$('#cp-b').value, err=$('#cp-error'), btn=$('#cp-go');
+  err.style.display='none';
+  if(a.length<6){ err.textContent='Passwords need to be at least 6 characters.'; err.style.display='block'; return; }
+  if(a!==b){ err.textContent="Those two don't match."; err.style.display='block'; return; }
+  btn.disabled=true; btn.textContent='Saving…';
+  try{
+    await Cloud.changePassword(a);
+    closeModal(); renderPeople(); toast('Password changed');
+  }catch(e){
+    err.textContent=e.message||'Could not change the password.'; err.style.display='block';
+    btn.disabled=false; btn.textContent='Save new password';
+  }
 }
 
 /* ---------- BOOT ---------- */
