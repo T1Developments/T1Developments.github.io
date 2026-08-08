@@ -232,11 +232,15 @@
     <section id="view-signin" class="view">
       <div class="detail-title">Sync with the family</div>
       <div class="detail-sub">Sign in and your training backs up automatically — and you can copy routines from anyone else.</div>
-      <div class="frow"><label>Email</label><input type="email" id="si-email" autocomplete="username" placeholder="you@example.com" autocapitalize="none" spellcheck="false"></div>
-      <div class="frow"><label>Password</label><input type="password" id="si-pass" autocomplete="current-password" placeholder="••••••••"></div>
+      <div class="frow"><label>Email</label><input type="email" id="si-email" autocomplete="username" inputmode="email" placeholder="you@example.com" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+      <div class="frow">
+        <label style="display:flex;justify-content:space-between;align-items:baseline">Password
+          <span id="si-toggle" onclick="togglePassword()" style="color:var(--accent);text-transform:none;letter-spacing:0;font-size:13px;cursor:pointer">Show</span></label>
+        <input type="password" id="si-pass" autocomplete="current-password" placeholder="••••••••">
+      </div>
       <div id="si-error" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:var(--danger);font-size:13px;padding:11px 13px;border-radius:12px;margin-bottom:12px"></div>
       <button class="btn btn-primary" id="si-go" onclick="doSignIn()">Sign in</button>
-      <button class="btn btn-ghost btn-sm" onclick="skipSignIn()">Not now — just use this phone</button>
+      <div style="text-align:center;margin-top:18px"><span onclick="skipSignIn()" style="font-size:13px;color:var(--muted);text-decoration:underline;cursor:pointer">Use this phone without an account</span></div>
     </section>
 
     <!-- PROFILE PICKER -->
@@ -1343,6 +1347,12 @@ function skipSignIn(){ try{localStorage.setItem('wol_skip_signin','1');}catch(e)
 function clearSkip(){ try{localStorage.removeItem('wol_skip_signin');}catch(e){} }
 function skippedSignIn(){ try{return localStorage.getItem('wol_skip_signin')==='1';}catch(e){return false;} }
 
+function togglePassword(){
+  const f=$('#si-pass'), t=$('#si-toggle');
+  const showing = f.type==='text';
+  f.type = showing ? 'password' : 'text';
+  t.textContent = showing ? 'Show' : 'Hide';
+}
 async function doSignIn(){
   const email=$('#si-email').value.trim(), pass=$('#si-pass').value;
   const err=$('#si-error'), btn=$('#si-go');
@@ -1433,14 +1443,33 @@ function bootIntoApp(){
   if(!d.profiles.length){ renderWelcome(); }
   else { if(!d.activeProfileId) Store.setActive(d.profiles[0].id); go('train'); }
 }
+/* An invite link can carry two things:
+     ?signin        — go straight to sign-in, undoing a stray "use this
+                      phone without an account" tap on a previous visit
+     ?email=someone — fill the email in so there's only a password to type
+   e.g. .../workout-log/?signin&email=tom@example.com                     */
+function readInviteLink(){
+  const q=new URLSearchParams(location.search);
+  const wantsSignIn=q.has('signin');
+  const email=q.get('email');
+  if(wantsSignIn) clearSkip();
+  if(email||wantsSignIn){
+    try{ history.replaceState(null,'',location.pathname); }catch(e){}   // don't leave it in the address bar
+  }
+  return {wantsSignIn,email};
+}
+
 (async()=>{
   await Store.load();
   // any local save also nudges a background sync
   const _save=Store._save.bind(Store);
   Store._save=function(){ _save(); if(typeof Cloud!=='undefined') Cloud.schedule(); };
 
-  if(typeof Cloud!=='undefined' && Cloud.configured() && !Cloud.signedIn() && !skippedSignIn()){
+  const invite=readInviteLink();
+
+  if(typeof Cloud!=='undefined' && Cloud.configured() && !Cloud.signedIn() && (!skippedSignIn() || invite.wantsSignIn)){
     go('signin');
+    if(invite.email){ $('#si-email').value=invite.email; setTimeout(()=>$('#si-pass').focus(),250); }
   }else{
     bootIntoApp();
     if(typeof Cloud!=='undefined' && Cloud.signedIn()){
